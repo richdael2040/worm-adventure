@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="꼬물이 뱀" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#F3DF9E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>꼬물꼬물 뱀 대모험 3D (50스테이지)</title>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <section id="screen-play" class="screen">
+    <div id="canvas-stage-wrap">
+      <canvas id="game-canvas"></canvas>
+      <canvas id="fx-overlay"></canvas>
+    </div>
+
+    <div id="lobby-overlay" class="lobby-overlay">
+      <div class="lobby-top-bar">
+        <button id="btn-lobby-skin-top" type="button" class="lobby-icon-badge" aria-label="스킨 옷장">🐉</button>
+        <div class="lobby-currency-group">
+          <div class="currency-pill">⭐ <span id="lobby-star-count">0</span></div>
+          <div class="currency-pill coin">🪙 <span id="title-coin-count">150</span></div>
+          <button id="btn-lobby-sound" type="button" class="lobby-gear-btn" data-action="toggle-sfx" aria-label="소리">🔊</button>
+        </div>
+      </div>
+
+      <button id="btn-open-map" type="button" class="stage-milestone-card">
+        <div class="milestone-title" id="title-progress-badge">1. 황금 사막 · Diamond Land</div>
+        <div class="milestone-track">
+          <span class="ms-chest done">🎁</span>
+          <span class="ms-line"></span>
+          <span class="ms-chest current">🏆</span>
+          <span class="ms-line"></span>
+          <span class="ms-chest">👑</span>
+        </div>
+        <div class="milestone-sub" id="title-boss-badge">BOSS Lv180 · 50스테이지 지도 보기 🗺️</div>
+      </button>
+
+      <div class="lobby-side-left">
+        <button id="btn-open-wardrobe" type="button" class="side-fab pink">
+          <span class="fab-ico">🐉</span>
+          <span class="fab-lbl">스킨</span>
+        </button>
+        <button type="button" class="side-fab blue" data-action="toggle-bgm">
+          <span class="fab-ico">🎵</span>
+          <span class="fab-lbl" id="lobby-bgm-lbl">OFF</span>
+        </button>
+      </div>
+
+      <div class="lobby-side-right">
+        <button id="btn-side-map" type="button" class="side-fab gold">
+          <span class="fab-ico">🗺️</span>
+          <span class="fab-lbl">50단계</span>
+        </button>
+        <button id="btn-side-speed" type="button" class="side-fab mint">
+          <span class="fab-ico" id="lobby-speed-ico">🐰</span>
+          <span class="fab-lbl" id="lobby-speed-lbl">보통</span>
+        </button>
+      </div>
+
+      <div class="lobby-bottom-dock">
+        <button id="btn-start-adventure" type="button" class="tap-to-start-btn">TAP TO START</button>
+        <div id="upgrade-grid" class="upgrade-grid"></div>
+      </div>
+    </div>
+
+    <div id="play-hud" class="play-hud hidden">
+      <div class="sc-top-left">
+        <div class="sc-timer-row">
+          <div id="hud-timer" class="sc-timer-pill">01:05</div>
+          <button id="btn-play-pause" type="button" class="sc-pause-btn" aria-label="설정">⏸</button>
+        </div>
+        <div class="sc-kills-row">
+          <svg class="sc-snake-svg" viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M18 4C11 4 6 9 6 15c0 4 2 7 5 9l-2 7 7-3c1 .2 2 .3 3 .3 7 0 11-5 11-11.3C30 9.5 25 4 18 4zm-3 9.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.5 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z" fill="#FFFFFF" stroke="#14141A" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <span id="hud-kills" class="sc-kill-count">x0</span>
+        </div>
+        <div id="hud-shields" class="sc-shields" aria-label="남은 방어막">🛡️🛡️🛡️</div>
+        <div id="hud-skill-pill" class="sc-skill-pill hidden">❄️ ICE x6</div>
+      </div>
+
+      <div class="sc-top-right">
+        <div class="sc-boss-pill">
+          <span class="sc-boss-ico">👹</span>
+          <span class="sc-boss-word">BOSS</span>
+          <span class="sc-lv-badge">Lv</span>
+          <span id="hud-boss-lv" class="sc-boss-num">180</span>
+        </div>
+        <div id="hud-leaderboard" class="sc-leaderboard"></div>
+
+        <div id="start-boosters" class="start-boosters">
+          <button type="button" class="booster-orb lv" data-booster="lv">
+            <span class="b-ico">Lv+</span>
+            <span class="b-sub">UP</span>
+          </button>
+          <button type="button" class="booster-orb mag" data-booster="magnet">
+            <span class="b-ico">🧲</span>
+            <span class="b-sub">흡입</span>
+          </button>
+          <button type="button" class="booster-orb spd" data-booster="speed">
+            <span class="b-ico">⚡</span>
+            <span class="b-sub">가속</span>
+          </button>
+        </div>
+      </div>
+
+      <canvas id="hud-radar" class="hud-radar" width="184" height="184" aria-hidden="true"></canvas>
+      <div id="fever-bar" class="fever-bar">
+        <div id="fever-fill" class="fever-fill"></div>
+        <span id="fever-label" class="fever-label">피버</span>
+      </div>
+      <button id="btn-dash" type="button" class="dash-btn" aria-label="돌진"><span>⚡</span></button>
+
+      <button id="btn-boss-now" type="button" class="boss-now-btn hidden">⚔️ 지금 BOSS 결전! ▶</button>
+    </div>
+  </section>
+
+  <section id="screen-map" class="screen overlay-screen hidden">
+    <div class="map-shell">
+      <header class="top-nav-bar">
+        <div class="top-nav-left">
+          <button id="btn-map-back" type="button" class="btn btn-soft">‹ 홈</button>
+          <h2 class="screen-title">🗺️ 50스테이지 아레나</h2>
+        </div>
+        <div class="top-nav-right">
+          <span class="star-counter">⭐ <span id="map-star-count">0 / 150</span></span>
+          <button id="btn-map-wardrobe" type="button" class="btn btn-pink">🐉 스킨</button>
+        </div>
+      </header>
+
+      <div class="speed-bar">
+        <div class="speed-group">
+          <span class="speed-label">속도:</span>
+          <button type="button" class="btn btn-soft" data-speed="slow">🐢 천천히</button>
+          <button type="button" class="btn btn-soft" data-speed="normal">🐰 보통</button>
+          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠르게</button>
+        </div>
+        <div class="speed-group">
+          <button id="btn-unlock-all" type="button" class="btn btn-soft">🔑 모두 열기</button>
+        </div>
+      </div>
+
+      <div id="worlds-container" class="worlds-stack"></div>
+    </div>
+  </section>
+
+  <section id="screen-wardrobe" class="screen overlay-screen hidden">
+    <div class="wardrobe-shell">
+      <header class="top-nav-bar" style="margin-bottom:0; box-shadow:none; padding: 2px 0 10px; border:none; background:transparent;">
+        <div class="top-nav-left">
+          <button id="btn-wardrobe-back" type="button" class="btn btn-soft">‹ 뒤로</button>
+          <h2 class="screen-title">🐉 드래곤 스킨 옷장</h2>
+        </div>
+      </header>
+
+      <div class="wardrobe-preview-box">
+        <canvas id="wardrobe-preview" width="420" height="132"></canvas>
+      </div>
+
+      <h3 class="wardrobe-section-title">🐉 스네이크 스킨 (10종)</h3>
+      <div id="skin-grid" class="wardrobe-grid"></div>
+
+      <h3 class="wardrobe-section-title">👑 왕관 & 장식</h3>
+      <div id="hat-grid" class="wardrobe-grid"></div>
+    </div>
+  </section>
+
+  <div id="modal-boost-chance" class="modal-backdrop dark-blur hidden">
+    <div class="boost-chance-card">
+      <div class="bc-heading">BOOST CHANCE</div>
+      <div id="bc-glow-icon" class="bc-glow-icon">
+        <svg class="bc-snake-crest" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 12 C32 12 16 32 18 58 C20 76 32 90 44 102 L60 112 L76 102 C88 90 100 76 102 58 C104 32 88 12 60 12 Z" fill="currentColor" opacity="0.92" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M32 42 L48 52 L34 56 Z M88 42 L72 52 L86 56 Z" fill="#0E2238"/>
+          <path d="M36 68 Q60 94 84 68 Q60 76 36 68 Z" fill="#0B1A2E"/>
+          <polygon points="44,70 49,83 54,72" fill="#FFFFFF"/>
+          <polygon points="76,70 71,83 66,72" fill="#FFFFFF"/>
+        </svg>
+        <span id="bc-elem-badge" class="bc-elem-badge">❄️</span>
+      </div>
+      <div id="bc-desc" class="bc-desc">주변 적을 꽁꽁 얼려요!</div>
+      <button id="btn-claim-boost" type="button" class="bc-claim-ribbon">
+        <span class="bc-arrow">▶</span>
+        <span id="bc-claim-text">❄️ ICE 6 Shots</span>
+        <span class="bc-arrow">◀</span>
+      </button>
+      <button id="btn-skip-boost" type="button" class="bc-skip-link">건너뛰기</button>
+    </div>
+  </div>
+
+  <div id="modal-clear" class="modal-backdrop dark-blur hidden">
+    <div id="my-score-card" class="my-score-card">
+      <div class="ms-ribbon-wrap">
+        <div class="ms-ribbon" id="clear-badge">MY SCORE</div>
+      </div>
+      <div class="ms-summary-bar">
+        <span id="ms-rank-text">🏆 RANK 1st</span>
+        <span id="ms-kills-text">👑 KILLS 15</span>
+      </div>
+      <div id="clear-stars" class="big-stars-row compact"></div>
+      <div id="ms-board-list" class="ms-board-list"></div>
+      <div id="clear-rewards" class="rewards-box"></div>
+      <div class="modal-actions">
+        <button id="btn-modal-next" type="button" class="btn btn-primary">NEXT STAGE 2 ▶</button>
+        <div class="modal-secondary-row">
+          <button id="btn-modal-replay" type="button" class="btn btn-yellow">🔄 다시 하기</button>
+          <button id="btn-modal-map" type="button" class="btn btn-soft">🏠 홈</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-special" class="modal-backdrop dark-blur hidden">
+    <div class="special-card">
+      <div class="special-ribbon">SPECIAL CHANCE!</div>
+      <div class="special-sub">Try the Skin Permanently</div>
+      <div class="special-skin-orb">
+        <canvas id="special-skin-canvas" width="180" height="120"></canvas>
+        <span id="special-skin-emoji" class="hidden">🌸</span>
+      </div>
+      <div id="special-skin-name" class="special-skin-name">핑크 다이아</div>
+      <button id="btn-special-claim" type="button" class="special-claim-btn">✨ CLAIM &amp; EQUIP</button>
+    </div>
+    <button id="btn-special-close" type="button" class="special-close-txt">TAP TO CLOSE</button>
+  </div>
+
+  <div id="modal-pause" class="modal-backdrop dark-blur hidden">
+    <div class="modal-card">
+      <div class="modal-badge">⚙️ PAUSE · 설정</div>
+      <h2>잠깐 쉬어가기</h2>
+
+      <div class="sheet-section">
+        <div class="sheet-row">
+          <button type="button" class="btn btn-soft" data-speed="slow">🐢 천천히</button>
+          <button type="button" class="btn btn-soft" data-speed="normal">🐰 보통</button>
+          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠르게</button>
+        </div>
+        <div class="sheet-row">
+          <button id="btn-sheet-cam" type="button" class="btn btn-soft">📷 기본 시점 (영상 각도)</button>
+          <button id="btn-sheet-fullscreen" type="button" class="btn btn-soft">⛶ 전체화면</button>
+        </div>
+        <p id="home-screen-tip" class="home-tip hidden">📱 사파리 <b>공유</b> → <b>홈 화면에 추가</b>를 누르면 진짜 앱처럼 화면 가득 할 수 있어요!</p>
+        <div class="sheet-row">
+          <button type="button" class="btn btn-soft" data-action="toggle-sfx">🔊 효과음 ON</button>
+          <button type="button" class="btn btn-soft" data-action="toggle-bgm">🎵 음악 OFF</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-pause-resume" type="button" class="btn btn-primary">▶ 계속하기</button>
+        <div class="modal-secondary-row">
+          <button id="btn-pause-restart" type="button" class="btn btn-yellow">🔄 처음부터</button>
+          <button id="btn-pause-map" type="button" class="btn btn-soft">🏠 홈</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="stages.js"></script>
+  <script src="audio.js"></script>
+  <script src="renderer3d.js"></script>
+  <script src="game.js"></script>
+  <script src="web.js"></script>
+</body>
+</html>
