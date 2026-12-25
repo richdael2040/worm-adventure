@@ -68,7 +68,7 @@
     unlock() {
       const now = performance.now();
       const last = this.lastUnlock;
-      if (this.ctx && last && last.ctx === this.ctx && this.ctx.currentTime === last.time && now - last.at > 1200) {
+      if (this.ctx && last && last.ctx === this.ctx && this.ctx.currentTime === last.time && now - last.at > 1200 && (this.rebuilt = (this.rebuilt || 0) + 1) <= 3) {
         const wasPlaying = Boolean(this.bgmTimer);
         this.stopBgm();
         this.ctx.close().catch(() => {});
@@ -92,7 +92,15 @@
       if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
     }
 
-    playTone(freq, duration, opts = {}) {
+    playTone(...args) {
+      try { this.tone(...args); } catch (_) { /* 소리 하나를 못 내도 게임은 계속된다 */ }
+    }
+
+    playNoiseBurst(...args) {
+      try { this.noise(...args); } catch (_) { /* 위와 같음 */ }
+    }
+
+    tone(freq, duration, opts = {}) {
       if (!this.sfxEnabled && !opts.isBgm) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -115,7 +123,7 @@
       osc.stop(now + duration + 0.02);
     }
 
-    playNoiseBurst(duration, opts = {}) {
+    noise(duration, opts = {}) {
       if (!this.sfxEnabled && !opts.isBgm) return;
       const ctx = this.ensureContext();
       if (!ctx) return;

@@ -336,6 +336,8 @@
       };
       dashBtn.addEventListener('pointerdown', setDash(true));
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) dashBtn.addEventListener(ev, setDash(false));
+      window.addEventListener('touchend', (e) => { if (!e.touches.length && this.state) this.state.dashButton = false; }, { passive: true });
+      window.addEventListener('blur', () => { if (this.state) this.state.dashButton = false; });
       dashBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
       document.getElementById('btn-pause-resume').addEventListener('click', () => {
@@ -493,13 +495,25 @@
     }
 
     bindTouchSteering() {
+      const area = document.getElementById('screen-play');
       const stageWrap = document.getElementById('canvas-stage-wrap');
-      let activePtr = null;
-      let originX = 0;
-      let originY = 0;
-      let isThumbDragging = false;
+      const RING = 52;
+      const fingers = new Map();
+      let driver = null;
       let lastTapMs = 0;
-      const MAX_RING_R = 52;
+
+      const letGo = () => {
+        driver = null;
+        const st = this.state;
+        if (!st) return;
+        st.touchActive = false;
+        if (st.thumbRing) st.thumbRing.active = false;
+      };
+      const forgetAll = () => {
+        fingers.clear();
+        letGo();
+        if (this.state) this.state.dashActive = false;
+      };
 
       const aimAtScreen = (clientX, clientY) => {
         const st = this.state;
@@ -512,90 +526,93 @@
         st.touchTarget = { x: hit.wx, z: hit.wz };
       };
 
-      stageWrap.addEventListener('pointerdown', (e) => {
-        if (!this.state) return;
-        if (e.target.closest && e.target.closest('button')) return;
+      area.addEventListener('pointerdown', (e) => {
+        const st = this.state;
+        if (!st) return;
+        if (e.isPrimary) forgetAll();
+        const button = Boolean(e.target.closest && e.target.closest('button'));
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, need: button ? 16 : 10, button, dragged: false });
+        if (button || !stageWrap.contains(e.target)) return;
         e.preventDefault();
         this.sound.ensureContext();
 
-        const st = this.state;
         if (st.mode === 'lobby' && this.currentView === 'lobby') {
           this.beginPlayFromLobby();
           return;
         }
         if (st.mode !== 'playing') return;
-
         if (st.bossPhase) {
           this.triggerBossTapSurge();
           return;
         }
-
-        if (activePtr !== null && activePtr !== e.pointerId) {
+        if (driver !== null && fingers.get(driver)?.dragged) {
           st.dashActive = true;
+          fingers.get(e.pointerId).need = 28;
           return;
         }
-
-        activePtr = e.pointerId;
+        driver = e.pointerId;
         const now = performance.now();
         st.dashActive = (now - lastTapMs) < 320;
         lastTapMs = now;
-
-        const rect = this.canvas.getBoundingClientRect();
-        originX = e.clientX - rect.left;
-        originY = e.clientY - rect.top;
-        isThumbDragging = false;
         st.touchActive = true;
-        st.thumbRing = { active: false, originX, originY, knobX: originX, knobY: originY, maxR: MAX_RING_R };
-
-        try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
         aimAtScreen(e.clientX, e.clientY);
       });
 
-      stageWrap.addEventListener('pointermove', (e) => {
+      window.addEventListener('pointermove', (e) => {
         const st = this.state;
-        if (!st || st.mode !== 'playing' || st.bossPhase || activePtr !== e.pointerId) return;
-        e.preventDefault();
-
-        const rect = this.canvas.getBoundingClientRect();
-        const lx = e.clientX - rect.left;
-        const ly = e.clientY - rect.top;
-        const dx = lx - originX;
-        const dy = ly - originY;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist >= 10) {
-          isThumbDragging = true;
-          const clamped = Math.min(dist, MAX_RING_R);
-          const ang = Math.atan2(dy, dx);
-          st.thumbRing = {
-            active: true,
-            originX,
-            originY,
-            knobX: originX + Math.cos(ang) * clamped,
-            knobY: originY + Math.sin(ang) * clamped,
-            maxR: MAX_RING_R
-          };
-          st.worm.targetAngle = ang;
-          st.touchTarget = null;
-        }
-      });
-
-      const endPointer = (e) => {
-        if (activePtr !== e.pointerId) {
-          if (this.state) this.state.dashActive = false;
+        const f = fingers.get(e.pointerId);
+        if (!f || !st || st.mode !== 'playing' || st.bossPhase) return;
+        if (e.pointerType === 'mouse' && !e.buttons) {
+          endFinger(e);
           return;
         }
-        activePtr = null;
-        if (this.state) {
-          this.state.touchActive = false;
-          this.state.dashActive = false;
-          if (this.state.thumbRing) this.state.thumbRing.active = false;
-          if (!isThumbDragging && this.state.mode === 'playing' && !this.state.bossPhase) aimAtScreen(e.clientX, e.clientY);
+        let dx = e.clientX - f.x;
+        let dy = e.clientY - f.y;
+        let dist = Math.hypot(dx, dy);
+        if (!f.dragged) {
+          if (dist < f.need) return;
+          const before = driver !== e.pointerId && fingers.get(driver);
+          if (before) Object.assign(before, { x: before.lastX ?? before.x, y: before.lastY ?? before.y, dragged: false, need: 26 });
+          f.dragged = true;
+          driver = e.pointerId;
+          st.dashActive = false;
         }
-      };
+        f.lastX = e.clientX;
+        f.lastY = e.clientY;
+        if (driver !== e.pointerId) return;
+        if (e.cancelable) e.preventDefault();
+        const ang = Math.atan2(dy, dx);
+        if (dist > RING) {
+          f.x = e.clientX - Math.cos(ang) * RING;
+          f.y = e.clientY - Math.sin(ang) * RING;
+          dist = RING;
+        }
+        if (dist < 9) return;
+        const rect = this.canvas.getBoundingClientRect();
+        st.touchActive = true;
+        st.thumbRing = { active: true, originX: f.x - rect.left, originY: f.y - rect.top, knobX: e.clientX - rect.left, knobY: e.clientY - rect.top, maxR: RING };
+        st.worm.targetAngle = ang;
+        st.touchTarget = null;
+      }, { passive: false });
 
-      stageWrap.addEventListener('pointerup', endPointer);
-      stageWrap.addEventListener('pointercancel', endPointer);
+      const endFinger = (e) => {
+        const f = fingers.get(e.pointerId);
+        if (!f) return;
+        fingers.delete(e.pointerId);
+        const st = this.state;
+        if (st) st.dashActive = false;
+        if (driver !== e.pointerId) return;
+        letGo();
+        for (const rest of fingers.values()) rest.need = Math.min(rest.need, 10);
+        if (st && e.type === 'pointerup' && !f.dragged && !f.button && st.mode === 'playing' && !st.bossPhase) aimAtScreen(e.clientX, e.clientY);
+      };
+      window.addEventListener('pointerup', endFinger);
+      window.addEventListener('pointercancel', endFinger);
+      for (const type of ['touchend', 'touchcancel']) {
+        window.addEventListener(type, (e) => { if (!e.touches.length && fingers.size) forgetAll(); }, { passive: true });
+      }
+      window.addEventListener('blur', forgetAll);
+      document.addEventListener('visibilitychange', forgetAll);
     }
 
     syncAudioButtons() {
@@ -3014,32 +3031,40 @@
     }
 
     loop(nowMs) {
+      window.requestAnimationFrame((t) => this.loop(t));
+      for (const step of ['updateFrame', 'drawFrame']) {
+        try {
+          this[step](nowMs);
+        } catch (err) {
+          this.frameErrors = (this.frameErrors || 0) + 1;
+          if (this.frameErrors <= 5) console.warn('장면 오류', step, err);
+        }
+      }
+    }
+
+    updateFrame(nowMs) {
       const dt = Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
       this.lastFrameMs = nowMs;
+      if (!this.state || !this.renderer) return;
+      if (this.state.mode === 'lobby') this.updateLobbyIdle(dt, nowMs);
+      else this.updatePlayFrame(dt);
+    }
 
-      if (this.currentView === 'wardrobe' && this.previewCanvas && this.renderer) {
+    drawFrame(nowMs) {
+      if (!this.renderer) return;
+      if (this.currentView === 'wardrobe' && this.previewCanvas) {
         const skin = this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0];
         this.renderer.drawDragonPreview2D(this.previewCanvas.getContext('2d'), this.previewCanvas.width, this.previewCanvas.height, skin, nowMs * 0.001);
       }
-
-      if (this.pendingSpecialSkin && this.renderer) {
+      if (this.pendingSpecialSkin) {
         const spCanvas = document.getElementById('special-skin-canvas');
         if (spCanvas && !document.getElementById('modal-special').classList.contains('hidden')) {
           this.renderer.drawDragonPreview2D(spCanvas.getContext('2d'), spCanvas.width, spCanvas.height, this.pendingSpecialSkin, nowMs * 0.001);
         }
       }
-
-      if (this.state && this.renderer) {
-        if (this.state.mode === 'lobby') {
-          this.updateLobbyIdle(dt, nowMs);
-        } else {
-          this.updatePlayFrame(dt);
-          this.drawRadar(nowMs);
-        }
-        this.renderer.render(this.state, nowMs);
-      }
-
-      window.requestAnimationFrame((t) => this.loop(t));
+      if (!this.state) return;
+      if (this.state.mode !== 'lobby') this.drawRadar(nowMs);
+      this.renderer.render(this.state, nowMs);
     }
   }
 

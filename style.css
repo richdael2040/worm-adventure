@@ -52,6 +52,11 @@ html, body {
   overflow: hidden;
 }
 
+#screen-play,
+#screen-play * {
+  touch-action: none;
+}
+
 #canvas-stage-wrap {
   position: relative;
   width: 100%;
