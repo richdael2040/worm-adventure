@@ -38,6 +38,25 @@
   const RAINBOW = ['#FF4D79', '#FFA94D', '#FFE066', '#40E84B', '#33B5FF', '#9775FA'];
   const BITE_WORDS = ['꿀꺽! 💥', '와구와구! 💥', '냠냠 꿀꺽!', 'GULP!! 💥'];
 
+  global.WormGame.WARM_WORDS = {
+    callouts: [
+      ...[...BITE_WORDS, '돌진 꿀꺽! ⚡'].map((s) => [s, '#FFE03D']),
+      ['2x CHOMP! 💥', '#40E84B'], ['3x MEGA! 💥', '#FF4FD8'],
+      ...[4, 5, 6].map((n) => [`${n}x ULTRA! 🔥`, '#FF4FD8']), ...[7, 8, 9].map((n) => [`${n}x RAMPAGE! 🔥`, '#FF3B5C']),
+      ['GODLIKE! ⚡', '#FF3B5C'], ['거물 사냥! 👑', '#FFB703'], ['으악! 🛡️', '#74E8FF'], ['아슬아슬! ⚡', '#4DE2FF'], ['쾅! 😵', '#FF922B'], ['크아아앙!!', '#FF3B5C'], ['보스 꿀꺽!! 👑', '#FFE03D']
+    ],
+    floats: [
+      ['🛡️ 방어막 회복!', '#74E8FF'], ['🛡️ +1', '#74E8FF'], ['🛡️ 방어막 +1', '#74E8FF'], ['꺼억~ 💨', '#C8F7A6'],
+      ['🧲 자석 흡입!', '#FFE066'], ['🧲 슈퍼 흡입!', '#FFE066'], ['⚡ 터보 가속!', '#40E84B']
+    ],
+    names: [...RIVAL_NAMES, '아기뱀', '왕뱀', '파수꾼', 'Player', 'BOSS'],
+    banners: [
+      ['🔥 FEVER!!', '#FF4FD8'], ['🧚 요정이 구해줬어!', '#74E8FF'], ['🪙 골드 러시!', '#FFB703'], ['👹 왕뱀 습격!', '#FF3B5C'], ['🐣 아기뱀 떼!', '#40E84B'],
+      ['☄️ 별똥별!', '#FF922B'], ['👑 왕뱀을 삼켰다!', '#FFB703'], ['💨 살아남았다!', '#4DE2FF'], ['⏰ 마지막 10초!', '#FF3B5C'],
+      ...[['feast', '사탕밭 발견!'], ['swarm', '아기뱀 둥지!'], ['nest', '왕뱀 둥지!']].map(([k, s]) => [`${global.WormGame.ZONE_TYPES[k].icon} ${s}`, global.WormGame.ZONE_TYPES[k].color])
+    ]
+  };
+
   const GROWTH = { pellet: 0.0008, killShare: 0.05, orbShare: 0.055 };
   const FEVER = { seconds: 7, eatRatio: 2.2, perKill: 9, perNearMiss: 18 };
   function easeFor(stageId) {
@@ -142,7 +161,7 @@
     };
   }
 
-  function sampleTrailSegments(trail, count, spacing, out = []) {
+  function sampleTrailSegments(trail, count, spacing, out = [], head = null) {
     let n = 0;
     const put = (x, z) => {
       if (out[n]) {
@@ -155,8 +174,8 @@
     };
     let need = spacing;
     let accum = 0;
-    for (let i = 0; i < trail.length - 1 && n < count; i++) {
-      const a = trail[i];
+    for (let i = head ? -1 : 0; i < trail.length - 1 && n < count; i++) {
+      const a = i < 0 ? head : trail[i];
       const b = trail[i + 1];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       if (len < 0.0001) continue;
@@ -215,6 +234,7 @@
       try {
         if (this.WG.GameRenderer3D && global.THREE) {
           this.renderer = new this.WG.GameRenderer3D(this.canvas, this.fxCanvas);
+          this.renderer.warmScreen = [() => this.warmPlayScreen()];
           this.is3D = true;
         }
       } catch (err) {
@@ -643,6 +663,19 @@
       });
     }
 
+    warmPlayScreen() {
+      const hud = this.playHud;
+      if (!hud.classList.contains('hidden')) return;
+      hud.style.visibility = 'hidden';
+      hud.classList.remove('hidden');
+      this.updatePlayHUD();
+      void hud.offsetHeight;
+      this.lastRadarMs = 0;
+      this.drawRadar(performance.now());
+      hud.classList.add('hidden');
+      hud.style.visibility = '';
+    }
+
     showOverlayView(view) {
       if (view === 'wardrobe' && this.currentView !== 'wardrobe') {
         this.prevViewBeforeWardrobe = this.currentView;
@@ -950,6 +983,7 @@
         feverGauge: 0,
         feverTimer: 0,
         hitStopTimer: 0,
+        pace: 1,
         hitStopCooldown: 0,
         slowTimer: 0,
         slowScale: 1,
@@ -1274,7 +1308,19 @@
       const st = this.state;
       if (st.hitStopCooldown > 0) return;
       st.hitStopTimer = sec;
-      st.hitStopCooldown = 0.24;
+      st.hitStopCooldown = st.bossPhase ? 0.24 : 0.9;
+    }
+
+    flowPace(realDt) {
+      const st = this.state;
+      let goal = 1;
+      if (st.slowTimer > 0) goal = st.slowScale;
+      if (st.hitStopTimer > 0) goal = Math.min(goal, 0.55);
+      st.slowTimer = Math.max(0, st.slowTimer - realDt);
+      st.hitStopTimer = Math.max(0, st.hitStopTimer - realDt);
+      st.pace += (goal - st.pace) * (1 - Math.exp(-realDt * (goal < st.pace ? 30 : 13)));
+      if (Math.abs(goal - st.pace) < 0.01) st.pace = goal;
+      return st.pace;
     }
 
     slowMo(sec, scale) {
@@ -1282,7 +1328,7 @@
       if (st.slowCooldown > 0 && st.mode === 'playing') return;
       st.slowTimer = sec;
       st.slowScale = scale;
-      st.slowCooldown = sec + 1.1;
+      st.slowCooldown = sec + 2.6;
     }
 
     haptic(ms) {
@@ -1426,7 +1472,7 @@
       st.boostEnergy = 100;
       st.boostLocked = false;
       this.showBanner('🔥', 'FEVER!!', '큰 뱀도 전부 삼킨다!', '#FF4FD8', 1.7);
-      this.slowMo(0.32, 0.3);
+      this.slowMo(0.3, 0.6);
       this.addTrauma(0.6);
       st.camPunch = 1;
       w.chompSwell = 1;
@@ -1487,7 +1533,7 @@
       const heading = Math.atan2(victim.z - w.z, victim.x - w.x);
 
       const hold = 0.05 + power * 0.06;
-      this.hitStop(hold);
+      if (power > 0.45) this.hitStop(hold);
       st.camPunch = Math.max(st.camPunch, 0.35 + power * 0.65);
       w.jaw = Math.max(w.jaw, 0.95);
       w.jawLock = 0;
@@ -1497,7 +1543,7 @@
       const c = st.comboCount;
       const giant = victim.level > w.level;
       const text = giant ? '거물 사냥! 👑'
-        : c >= 10 ? `${c}x GODLIKE! ⚡`
+        : c >= 10 ? 'GODLIKE! ⚡' // 콤보 수는 왼쪽에 따로 나온다
           : c >= 7 ? `${c}x RAMPAGE! 🔥`
             : c >= 4 ? `${c}x ULTRA! 🔥`
               : c === 3 ? '3x MEGA! 💥'
@@ -1520,7 +1566,7 @@
         onSnap: () => {
           this.addPlayerLevel(gain, true);
           this.addTrauma(0.2 + power * 0.42);
-          if (power > 0.88 || c % 5 === 0) this.slowMo(0.22, 0.4);
+          if (giant || c % 5 === 0) this.slowMo(0.2, 0.62);
           this.haptic(Math.round(12 + power * 40));
           this.spawnSplatter(victim.x, victim.z, color, victim.bodyScale * 1.5);
           this.addShockwave(victim.x, victim.z, 10, 50 + power * 80, '#FFFFFF', 4 + power * 5, 0.24, power > 0.4);
@@ -1741,7 +1787,7 @@
       const st = this.state;
       const w = st.worm;
       st.stats.nearMiss++;
-      this.slowMo(0.18, 0.35);
+      this.slowMo(0.2, 0.6);
       st.boostEnergy = Math.min(100, st.boostEnergy + 35);
       st.boostLocked = false;
       this.addFever(FEVER.perNearMiss);
@@ -2456,19 +2502,11 @@
     updatePlayFrame(realDt) {
       const st = this.state;
       if (st.mode === 'paused' || st.mode === 'boostModal') return;
-      let dt = realDt;
-      if (st.slowTimer > 0) {
-        st.slowTimer = Math.max(0, st.slowTimer - realDt);
-        dt *= st.slowScale;
-      }
-      this.updateFx(dt, realDt);
+      const dt = realDt * this.flowPace(realDt);
+      this.updateFx(st.mode === 'playing' ? Math.max(dt, realDt * 0.75) : dt, realDt);
       if (st.mode !== 'playing') return;
       this.updateActionHUD();
 
-      if (st.hitStopTimer > 0) {
-        st.hitStopTimer = Math.max(0, st.hitStopTimer - realDt);
-        return;
-      }
       for (const key of ['invincibleTimer', 'shieldTimer', 'magnetBoostTimer', 'speedPadTimer', 'feverTimer']) {
         if (st[key] > 0) st[key] = Math.max(0, st[key] - dt);
       }
@@ -2633,7 +2671,7 @@
       const spacing = 0.48 * w.bodyScale;
       const maxPts = Math.ceil(((w.segmentCount + 6) * spacing) / 0.14);
       if (w.trail.length > maxPts) w.trail.length = maxPts;
-      sampleTrailSegments(w.trail, w.segmentCount, spacing, w.segments);
+      sampleTrailSegments(w.trail, w.segmentCount, spacing, w.segments, w);
     }
 
     eatPickupsAndFood(dt) {
@@ -2883,7 +2921,7 @@
       if (!head || Math.hypot(rv.x - head.x, rv.z - head.z) >= 0.18) rv.trail.unshift({ x: rv.x, z: rv.z });
       const maxPts = Math.ceil(((rv.segCount + 4) * spacing) / 0.18);
       if (rv.trail.length > maxPts) rv.trail.length = maxPts;
-      sampleTrailSegments(rv.trail, rv.segCount, spacing, rv.segments);
+      sampleTrailSegments(rv.trail, rv.segCount, spacing, rv.segments, rv);
     }
 
     steerRoaming(rv, active) {
@@ -3043,8 +3081,12 @@
     }
 
     updateFrame(nowMs) {
-      const dt = Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
+      const raw = Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
       this.lastFrameMs = nowMs;
+      this.frameGap = this.frameGap || raw || 0.016;
+      const steady = Math.abs(raw - this.frameGap) < this.frameGap * 0.3;
+      this.frameGap += (raw - this.frameGap) * (steady ? 0.12 : 0.3);
+      const dt = steady ? this.frameGap : raw;
       if (!this.state || !this.renderer) return;
       if (this.state.mode === 'lobby') this.updateLobbyIdle(dt, nowMs);
       else this.updatePlayFrame(dt);

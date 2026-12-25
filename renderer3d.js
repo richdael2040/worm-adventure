@@ -37,6 +37,8 @@
 
   const FONT_NUM = '"Arial Black", "Archivo Black", "Jua", Impact, sans-serif';
   const FONT_KO = '"Jua", "Arial Black", "Archivo Black", sans-serif';
+  const NUMBER_TEXT = /^(Lv|\+)?[\d,]+$/;
+  const NUMBER_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '+', 'Lv'];
   const JAW_HINGE = { y: 0.06, z: -0.42 };
 
   function starPath(ctx, x, y, r, points, inner) {
@@ -263,7 +265,12 @@
       this.splatterMeshes = [];
       this.stamps = new Map();
       this.headCache = new Map();
-      if (document.fonts) document.fonts.addEventListener?.('loadingdone', () => this.stamps.clear());
+      if (document.fonts) document.fonts.addEventListener?.('loadingdone', () => {
+        this.stamps.clear();
+        this.numAtlases.clear();
+        this.sheet = null;
+        this.sheetQueue = null;
+      });
       this.splatterTextures = [0, 1, 2].map((v) => this.createSplatterTexture(v));
 
       this.camFocus = new THREE.Vector3(0, 0, 0);
@@ -280,6 +287,12 @@
       this.lastRenderMs = 0;
       this.autoQuality = true;
       this.qualityStep = 0;
+      this.shadowsOn = true;
+      this.punch = 0;
+      this.warm = [];
+      this.sheet = null;
+      this.sheetQueue = null;
+      this.numAtlases = new Map();
       this.slowAt = [];
       this.frameAvg = 0.016;
       this.slowFrames = 0;
@@ -1577,11 +1590,9 @@
       this.frameAvg = 0.016;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1.5, 1.5, 1.2, 1][step]));
       this.renderer.setSize(this.width, this.height, false);
-      const shadows = step < 2;
-      if (this.renderer.shadowMap.enabled !== shadows) {
-        this.renderer.shadowMap.enabled = shadows;
-        this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
-      }
+      this.shadowsOn = step < 2;
+      this.renderer.shadowMap.autoUpdate = this.shadowsOn;
+      this.renderer.shadowMap.needsUpdate = true;
     }
 
     render(state, nowMs) {
@@ -1592,6 +1603,8 @@
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
       if (state.mode === 'playing') this.watchPerformance(rawDt);
       if (this.builtStageId !== stage.id) this.buildStageScene(stage);
+      if (this.warmState !== state) this.queueWarm(state);
+      if (state.mode === 'lobby') this.warmStep();
       this.arenaR = stage.radius;
 
       const w = state.worm;
@@ -1656,6 +1669,84 @@
       this.updateCamera(state, t, dt, nowMs, isBossDuel, isLobby, fever);
       this.renderer.render(this.scene, this.camera);
       this.renderFxOverlay(state, t);
+    }
+
+    queueWarm(state) {
+      this.warmState = state;
+      this.warm = [];
+      const styles = new Set();
+      for (const rv of state.rivals) {
+        if (styles.has(rv.styleKey)) continue;
+        styles.add(rv.styleKey);
+        this.warm.push(() => {
+          const pool = this.visPool.get(rv.styleKey) || [];
+          if (pool.length || [...this.rivalVisuals.values()].some((h) => h.key === rv.styleKey)) return;
+          const vis = this.createDragonSnakeVisual({ colors: rv.colors, pattern: rv.pattern, spikeColor: rv.spikeColor });
+          vis.group.visible = false;
+          if (vis.bodyMat.map) this.renderer.initTexture(vis.bodyMat.map);
+          this.visPool.set(rv.styleKey, [...pool, vis]);
+        });
+      }
+      this.warm.push(() => this.renderer.compile(this.scene, this.camera));
+      if (this.warmScreen) this.warm.push(...this.warmScreen);
+    }
+
+    warmStep() {
+      if (this.warm.length) this.warm.shift()();
+      else if (!this.sheetQueue && (!document.fonts || document.fonts.status === 'loaded')) this.planWordSheet();
+      else if (this.sheetQueue && this.sheetQueue.length) this.sheetQueue.shift()();
+    }
+
+    planWordSheet() {
+      const words = global.WormGame.WARM_WORDS;
+      const list = [
+        ...words.callouts.map(([s, c]) => [s, 28, FONT_NUM, c, 9, '#140C1C']),
+        ...words.floats.map(([s, c]) => [s, 22, FONT_NUM, c, 5.4, '#141418']),
+        ...words.banners.map(([s, c]) => [s, this.width < 460 ? 33 : 42, FONT_KO, c, 7, '#141018']),
+        ...words.names.map((s) => [s, 20, FONT_KO, '#FFFFFF', 6, '#111116']),
+        ...words.names.map((s) => [`${s} 삼킴!`, 15, FONT_NUM, '#FFFFFF', 5, '#140C1C']),
+        ...[3, 2, 1, 0].map((n) => [`방어막 ${n}개 남음`, 15, FONT_NUM, '#FFFFFF', 5, '#140C1C']),
+        ['!', 46, FONT_NUM, '#FF1E2D', 9, '#FFFFFF'], ['콤보', 21, FONT_KO, '#FFFFFF', 6, '#141018']
+      ];
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      const WIDE = 1000;
+      let x = 0;
+      let y = 0;
+      let row = 0;
+      const spots = [];
+      for (const a of list) {
+        const [text, size, family, , lineWidth] = a;
+        ctx.font = `900 ${size}px ${family}`;
+        const tw = ctx.measureText(text).width;
+        const W = Math.ceil(tw + lineWidth * 2 + 6);
+        const H = Math.ceil(size * 1.45 + lineWidth);
+        if (x + W > WIDE) {
+          x = 0;
+          y += row + 1;
+          row = 0;
+        }
+        spots.push({ c, sx: x * 2, sy: y * 2, W, H, tw, a });
+        x += W + 1;
+        row = Math.max(row, H);
+      }
+      c.width = WIDE * 2;
+      c.height = (y + row) * 2;
+      ctx.scale(2, 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      this.sheet = new Map();
+      this.sheetQueue = [];
+      for (const [size, lw, stroke, colors] of [[24, 7, '#111116', ['#8DFF7A', '#FF5E74', '#FFFFFF', '#FFE03D']], [22, 5.4, '#141418', ['#FFFFFF', '#FFE066']], [54, 11, '#141018', ['#40E84B', '#FFB703', '#FF4FD8', '#FF3B5C']]]) {
+        for (const color of colors) this.sheetQueue.push(() => this.numberStamp('0', size, FONT_NUM, color, lw, stroke));
+      }
+      for (const s of spots) {
+        this.sheetQueue.push(() => {
+          const [text, size, family, fill, lineWidth, stroke] = s.a;
+          this.outlinedText(ctx, text, s.sx / 2 + s.W / 2, s.sy / 2 + s.H / 2, `900 ${size}px ${family}`, fill, lineWidth, stroke);
+          this.sheet.set(s.a.slice(0, 5).join('|'), s);
+        });
+      }
     }
 
     syncFloorMarks(state, t, fx, fz, seeR, hidden) {
@@ -1818,6 +1909,8 @@
       const w = state.worm;
       const portrait = this.camera.aspect < 0.9;
       const ease = (rate) => 1 - Math.exp(-rate * dt);
+      const punchGoal = state.camPunch || 0;
+      this.punch += (punchGoal - this.punch) * ease(punchGoal > this.punch ? 38 : 60);
       this.smoothZoom += ((state.worldZoom || 1) - this.smoothZoom) * ease(3.7);
       const fast = state.boosting || state.speedPadTimer > 0;
       const pos = this.camTarget;
@@ -1832,7 +1925,7 @@
         look.set(this.camFocus.x, 0, this.camFocus.z);
       } else if (isBossDuel) {
         const b = state.boss;
-        const push = (state.bossClashProgress || 0) * 3.5 + (state.camPunch || 0) * 1.6;
+        const push = (state.bossClashProgress || 0) * 3.5 + this.punch * 1.6;
         const sway = Math.sin(t * 0.8) * 2.2;
         const back = state.mode === 'playing' ? 0 : 1;
         pos.set(w.x + sway + back * 6, (portrait ? 10.2 : 8.4) - push * 0.35 + back * 9, w.z + (portrait ? 19.5 : 16.5) - push + back * 8);
@@ -1849,7 +1942,7 @@
         const dist = base * this.smoothZoom * (1 + Math.max(0, w.bodyScale - 1) * 0.34);
         const halfH = dist * Math.tan((BASE_FOV * Math.PI) / 360);
         this.viewR = Math.hypot(halfH * 1.1, halfH * this.camera.aspect) * 1.12 + 3;
-        const d = dist * (1 - (state.camPunch || 0) * 0.15 + (state.camKick || 0) * 0.03);
+        const d = dist * (1 - this.punch * 0.15 + (state.camKick || 0) * 0.03);
         const pitch = ((this.cameraMode === 'angled' ? 62 : 78) * Math.PI) / 180;
         pos.set(this.camFocus.x, d * Math.sin(pitch), this.camFocus.z + d * Math.cos(pitch));
         look.set(this.camFocus.x, 0, this.camFocus.z);
@@ -1859,7 +1952,7 @@
 
       const fovGoal = BASE_FOV + (isLobby ? 0 : (fast ? 8 : 0) + (fever ? 5 : 0) + (isBossDuel ? 4 : 0));
       this.fov += (fovGoal - this.fov) * ease(fovGoal > this.fov ? 9 : 4);
-      const fov = this.fov - (state.camPunch || 0) * 5.5 + (state.camKick || 0) * 3.5;
+      const fov = this.fov - this.punch * 5.5 + (state.camKick || 0) * 3.5;
       if (Math.abs(this.camera.fov - fov) > 0.02) {
         this.camera.fov = fov;
         this.camera.updateProjectionMatrix();
@@ -1876,8 +1969,9 @@
       this.camera.rotateZ(shake * 0.045 * Math.sin(k * 63 + 2.2));
       this.camera.updateMatrixWorld();
 
-      this.sunLight.position.set(this.camFocus.x + 14, 42, this.camFocus.z + 18);
-      this.sunLight.target.position.set(this.camFocus.x, 0, this.camFocus.z);
+      const sunY = this.shadowsOn ? 0 : -900;
+      this.sunLight.position.set(this.camFocus.x + 14, sunY + 42, this.camFocus.z + 18);
+      this.sunLight.target.position.set(this.camFocus.x, sunY, this.camFocus.z);
       this.sunLight.target.updateMatrixWorld();
     }
 
@@ -1927,8 +2021,11 @@
     }
 
     stamp(text, size, family, fill, lineWidth, stroke = '#141018') {
+      if (NUMBER_TEXT.test(text)) return this.numberStamp(text, size, family, fill, lineWidth, stroke);
       const key = `${text}|${size}|${family}|${fill}|${lineWidth}`;
-      let s = this.stamps.get(key);
+      let s = this.sheet && this.sheet.get(key);
+      if (s) return s;
+      s = this.stamps.get(key);
       if (s) {
         this.stamps.delete(key);
         this.stamps.set(key, s);
@@ -1958,8 +2055,64 @@
       return s;
     }
 
+    numberStamp(text, size, family, fill, lineWidth, stroke) {
+      const key = `${size}|${family}|${fill}|${lineWidth}|${stroke}`;
+      let a = this.numAtlases.get(key);
+      if (!a) {
+        const font = `900 ${size}px ${family}`;
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d');
+        ctx.font = font;
+        const pad = Math.ceil(lineWidth / 2 + 2);
+        const H = Math.ceil(size * 1.45 + lineWidth);
+        const glyphs = new Map();
+        let x = 0;
+        for (const ch of NUMBER_GLYPHS) {
+          const adv = ctx.measureText(ch).width;
+          const w = Math.ceil(adv) + pad * 2;
+          glyphs.set(ch, { x, w, adv });
+          x += w + 1;
+        }
+        c.width = x * 2;
+        c.height = H * 4;
+        ctx.scale(2, 2);
+        ctx.font = font;
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = stroke;
+        ctx.fillStyle = fill;
+        for (const [ch, g] of glyphs) {
+          ctx.strokeText(ch, g.x + pad, H / 2);
+          ctx.fillText(ch, g.x + pad, H * 1.5);
+        }
+        a = { c, H, pad, glyphs };
+        this.numAtlases.set(key, a);
+      }
+      const parts = [];
+      let tw = 0;
+      for (let i = 0; i < text.length; i++) {
+        const g = a.glyphs.get(text[i] === 'L' ? 'Lv' : text[i]);
+        if (text[i] === 'L') i++;
+        parts.push(g);
+        tw += g.adv;
+      }
+      return { digits: a, parts, tw };
+    }
+
     drawStamp(ctx, s, x, y, scale = 1) {
-      ctx.drawImage(s.c, x - (s.W / 2) * scale, y - (s.H / 2) * scale, s.W * scale, s.H * scale);
+      if (s.digits) {
+        const { c, H, pad } = s.digits;
+        for (let row = 0; row < 2; row++) {
+          let at = x - (s.tw / 2) * scale;
+          for (const g of s.parts) {
+            ctx.drawImage(c, g.x * 2, row * H * 2, g.w * 2, H * 2, at - pad * scale, y - (H / 2) * scale, g.w * scale, H * scale);
+            at += g.adv * scale;
+          }
+        }
+        return;
+      }
+      ctx.drawImage(s.c, s.sx || 0, s.sy || 0, s.W * 2, s.H * 2, x - (s.W / 2) * scale, y - (s.H / 2) * scale, s.W * scale, s.H * scale);
     }
 
     outlinedText(ctx, text, x, y, font, fill, width, stroke = '#141018') {
@@ -1999,7 +2152,7 @@
       ctx.strokeStyle = bn.color;
       ctx.stroke();
       const size = small ? 33 : 42;
-      this.outlinedText(ctx, `${bn.icon} ${bn.title}`, 0, -10, `900 ${size}px "Jua", "Arial Black", "Archivo Black", sans-serif`, bn.color, 7);
+      this.drawStamp(ctx, this.stamp(`${bn.icon} ${bn.title}`, size, FONT_KO, bn.color, 7), 0, -10);
       ctx.font = `800 ${small ? 16 : 18}px "Jua", sans-serif`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(bn.sub, 0, h - 17);
