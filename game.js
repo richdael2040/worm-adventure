@@ -383,7 +383,7 @@
       });
       document.querySelectorAll('[data-action="toggle-bgm"]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          this.progress.bgmOn = this.sound.toggleBgm(Boolean(this.state && this.state.mode !== 'lobby'));
+          this.progress.bgmOn = this.sound.toggleBgm(this.wantsMusic());
           saveProgress(this.progress);
           this.syncAudioButtons();
         });
@@ -437,8 +437,11 @@
       window.addEventListener('resize', refit);
       window.addEventListener('orientationchange', () => [120, 400, 900].forEach((ms) => setTimeout(refit, ms)));
 
-      for (const type of ['touchend', 'click']) {
-        document.addEventListener(type, () => this.sound.ensureContext(), { capture: true, passive: true });
+      for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {
+        document.addEventListener(type, () => {
+          this.sound.unlock();
+          setTimeout(() => { if (this.wantsMusic()) this.sound.keepBgm(); }, 0);
+        }, { capture: true, passive: true });
       }
       for (const type of ['gesturestart', 'gesturechange', 'contextmenu', 'selectstart']) {
         document.addEventListener(type, (e) => e.preventDefault());
@@ -997,10 +1000,17 @@
       this.fitBoardCanvas();
     }
 
+    wantsMusic() {
+      return Boolean(this.state) && ['lobby', 'playing', 'boostModal'].includes(this.state.mode);
+    }
+
     enterLobby(stageId) {
       this.hideModals();
       this.sound.stopBgm();
       this.buildStageState(stageId, 'lobby');
+      this.sound.setBgmWorld(this.state.stage.world.id);
+      this.sound.setBgmLevel(4);
+      if (this.sound.ctx) this.sound.keepBgm();
       this.showOverlayView('lobby');
     }
 
@@ -1014,7 +1024,7 @@
       this.playHud.classList.remove('boss-cinema');
       document.getElementById('start-boosters').classList.remove('hidden');
       document.querySelectorAll('[data-booster]').forEach((b) => b.classList.remove('hidden'));
-      this.sound.setBgmNotes(this.state.stage.world.bgmNotes);
+      this.sound.setBgmWorld(this.state.stage.world.id);
       this.sound.setBgmLevel(0);
       if (this.sound.bgmEnabled) this.sound.startBgm();
       this.showOverlayView('play');

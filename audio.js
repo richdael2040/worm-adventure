@@ -2,11 +2,24 @@
   'use strict';
 
   const BGM_LEVELS = [
-    { bpm: 126, kick: [0, 8], hat: [4, 12], bass: [0, 6, 8, 14], lead: [0, 4, 8, 12], leadVol: 0.05 },
-    { bpm: 140, kick: [0, 4, 8, 12], hat: [2, 6, 10, 14], bass: [0, 3, 6, 8, 11, 14], lead: [0, 3, 6, 8, 11, 14], leadVol: 0.052 },
-    { bpm: 160, kick: [0, 4, 8, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14], lead: [0, 2, 4, 6, 8, 10, 12, 14], leadVol: 0.058 },
-    { bpm: 150, kick: [0, 3, 6, 8, 11, 14], hat: [2, 6, 10, 14], bass: [0, 2, 3, 6, 8, 10, 11, 14], lead: [0, 6, 8, 14], leadVol: 0.055 }
+    { bpm: 126, kick: [0, 8], hat: [2, 6, 10, 14], chord: [4, 12], bass: [0, 6, 8, 14] },
+    { bpm: 138, kick: [0, 4, 8, 12], hat: [2, 6, 10, 14], chord: [2, 6, 10, 14], bass: [0, 3, 6, 8, 11, 14] },
+    { bpm: 154, kick: [0, 4, 8, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], chord: [2, 6, 10, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14] },
+    { bpm: 150, kick: [0, 3, 6, 8, 11, 14], hat: [2, 6, 10, 14], chord: [4, 12], bass: [0, 2, 3, 6, 8, 10, 11, 14] },
+    { bpm: 104, kick: [], hat: [], chord: [0, 8], bass: [0, 8] }
   ];
+
+  const parseSong = (chords, bars) => ({ chords, bars: bars.map((b) => b.split(' ').map((n) => (n === '.' ? null : Number(n)))) });
+  const SONGS = [
+    parseSong([0, 4, 5, 3, 0, 4, 3, 0], ['4 . 2 4 7 . 4 .', '6 . 4 6 8 . 6 .', '7 . 5 7 9 . 7 .', '7 . 5 4 3 . 5 .', '4 . 2 4 7 . 9 .', '8 . 6 8 11 . 8 .', '10 9 8 7 5 . 6 .', '7 . 7 7 7 . . .']),
+    parseSong([0, 5, 3, 4, 0, 5, 3, 0], ['2 4 . 4 5 4 2 .', '2 5 . 5 7 5 2 .', '3 5 . 5 7 5 3 .', '4 6 . 6 8 6 4 .', '2 4 . 4 7 . 9 .', '9 . 7 . 5 . 2 .', '3 4 5 . 8 . 7 .', '7 . 4 . 7 . . .']),
+    parseSong([5, 3, 0, 4, 5, 3, 4, 0], ['5 . 5 7 9 . 7 .', '5 . 3 5 7 . 5 .', '4 . 4 7 9 . 7 .', '6 . 6 8 . 8 6 4', '5 . 5 7 9 . 9 .', '10 . 9 . 7 . 5 .', '6 . 8 . 6 4 6 .', '7 . 9 . 7 . . .']),
+    parseSong([0, 3, 0, 4, 0, 3, 4, 0], ['0 2 4 . 7 . 4 .', '3 5 7 . 10 . 7 .', '4 . 2 4 7 . 9 .', '8 . 8 9 8 6 4 .', '0 2 4 . 7 . 4 .', '3 5 7 . 10 . 9 .', '8 9 8 . 6 . 4 .', '7 . 7 7 7 . . .'])
+  ];
+  const BOSS_SONG = parseSong([5, 5, 3, 4, 5, 3, 4, 5], ['5 5 . 5 7 . 8 .', '9 . 8 7 8 . 5 .', '3 3 . 3 5 . 7 .', '4 4 . 6 8 . 6 .', '5 5 . 7 9 . 9 .', '10 . 9 8 7 . 5 .', '6 . 8 . 9 . 8 .', '5 . 5 5 5 . . .']);
+  const MUSIC_GAIN = 0.7;
+  const SCALE = [0, 2, 4, 5, 7, 9, 11];
+  const KEYS = [0, 2, -3, -1, 1, -2, 3];
 
   class SoundEngine {
     constructor() {
@@ -20,11 +33,13 @@
       this.bgmNextTime = 0;
       this.bgmLevel = 0;
       this.lastEatMs = 0;
-      this.currentBgmNotes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 783.99];
+      this.song = SONGS[0];
+      this.key = 0;
     }
 
-    ensureContext() {
+    ensureContext(byTouch = false) {
       if (!this.ctx) {
+        if (!byTouch && navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
@@ -37,6 +52,9 @@
         this.master.gain.value = 1.15;
         this.master.connect(comp);
         comp.connect(this.ctx.destination);
+        this.music = this.ctx.createGain();
+        this.music.gain.value = MUSIC_GAIN;
+        this.music.connect(this.master);
 
         const len = this.ctx.sampleRate;
         this.noiseBuffer = this.ctx.createBuffer(1, len, len);
@@ -45,6 +63,28 @@
       }
       if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !document.hidden) this.ctx.resume().catch(() => {});
       return this.ctx;
+    }
+
+    unlock() {
+      const now = performance.now();
+      const last = this.lastUnlock;
+      if (this.ctx && last && last.ctx === this.ctx && this.ctx.currentTime === last.time && now - last.at > 1200) {
+        const wasPlaying = Boolean(this.bgmTimer);
+        this.stopBgm();
+        this.ctx.close().catch(() => {});
+        this.ctx = null;
+        this.ensureContext(true);
+        if (wasPlaying) this.startBgm();
+      }
+      const ctx = this.ensureContext(true);
+      if (!ctx) return;
+      if (!last || last.ctx !== ctx) {
+        const src = ctx.createBufferSource();
+        src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+      if (!last || last.ctx !== ctx || last.time !== ctx.currentTime) this.lastUnlock = { ctx, time: ctx.currentTime, at: now };
     }
 
     sleep() {
@@ -70,7 +110,7 @@
       gain.gain.linearRampToValueAtTime(vol, now + (opts.attack || 0.012));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(opts.isBgm ? this.music : this.master);
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -94,7 +134,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.master);
+      gain.connect(opts.isBgm ? this.music : this.master);
       src.start(now, Math.random() * 0.4, duration + 0.02);
     }
 
@@ -120,7 +160,17 @@
       this.playNotes([587.33, 739.99, 880.0, 1174.66], 0.055, 0.18, 'triangle', 0.15);
     }
 
+    duckMusic(depth = 0.5, sec = 0.35) {
+      if (!this.ctx || !this.bgmTimer || !this.sfxEnabled) return;
+      const g = this.music.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(MUSIC_GAIN * depth, now);
+      g.linearRampToValueAtTime(MUSIC_GAIN, now + sec);
+    }
+
     playBite(power = 0.5) {
+      this.duckMusic(0.62 - power * 0.27, 0.3 + power * 0.2);
       this.playNoiseBurst(0.045, { filter: 'highpass', freq: 2400, q: 0.8, volume: 0.16 + power * 0.14 });
       this.playNoiseBurst(0.08 + power * 0.05, { delay: 0.022, freq: 1100, q: 0.8, volume: 0.24 + power * 0.18 });
       this.playTone(210 - power * 70, 0.13 + power * 0.1, { type: 'sawtooth', slideTo: 44, volume: 0.15 + power * 0.12, attack: 0.003 });
@@ -163,6 +213,7 @@
     }
 
     playExplosion(power = 1) {
+      this.duckMusic(0.45, 0.45);
       this.playNoiseBurst(0.5 * power + 0.15, { filter: 'lowpass', freq: 1400, slideTo: 60, q: 0.6, volume: 0.42 * power });
       this.playTone(92, 0.45 * power + 0.1, { type: 'sine', slideTo: 28, volume: 0.42 * power });
     }
@@ -249,8 +300,9 @@
       });
     }
 
-    setBgmNotes(notes) {
-      if (notes && notes.length) this.currentBgmNotes = notes;
+    setBgmWorld(worldId) {
+      this.song = SONGS[(worldId - 1) % SONGS.length];
+      this.key = KEYS[(worldId - 1) % KEYS.length];
     }
 
     setBgmLevel(level) {
@@ -270,28 +322,55 @@
           return;
         }
         if (this.bgmNextTime < ctx.currentTime - 0.3) this.bgmNextTime = ctx.currentTime + 0.05;
-        while (this.bgmNextTime < ctx.currentTime + 0.16) {
+        while (this.bgmNextTime < ctx.currentTime + 0.2) {
           this.scheduleBgmStep(this.bgmNextTime);
           this.bgmNextTime += 60 / BGM_LEVELS[this.bgmLevel].bpm / 4;
           this.bgmStep++;
         }
       };
-      pump();
       this.bgmTimer = window.setInterval(pump, 45);
+      pump();
+    }
+
+    pitch(degree, octave = 0) {
+      const oct = Math.floor(degree / 7);
+      return 523.25 * 2 ** ((SCALE[degree - oct * 7] + this.key) / 12 + oct + octave);
     }
 
     scheduleBgmStep(at) {
       const lv = BGM_LEVELS[this.bgmLevel];
+      const song = this.bgmLevel === 3 ? BOSS_SONG : this.song;
+      const soft = this.bgmLevel === 4;
       const s = this.bgmStep % 16;
-      const bar = Math.floor(this.bgmStep / 16);
-      const notes = this.currentBgmNotes;
-      const root = notes[(bar % 4) * 2 % notes.length] / 4;
-      if (lv.kick.includes(s)) this.playTone(128, 0.14, { at, slideTo: 40, volume: 0.2, isBgm: true, attack: 0.004 });
-      if (lv.hat.includes(s)) this.playNoiseBurst(0.035, { at, filter: 'highpass', freq: 7200, q: 0.7, volume: 0.035, isBgm: true });
-      if (s === 4 || s === 12) this.playNoiseBurst(0.09, { at, freq: 1900, q: 0.8, volume: 0.055, isBgm: true });
-      if (lv.bass.includes(s)) this.playTone(root * (s % 8 === 6 ? 1.5 : 1), 0.13, { at, type: 'sawtooth', volume: 0.05, isBgm: true });
-      const li = lv.lead.indexOf(s);
-      if (li >= 0) this.playTone(notes[(li + bar * 3) % notes.length], 0.16, { at, type: 'triangle', volume: lv.leadVol, isBgm: true });
+      const bar = Math.floor(this.bgmStep / 16) % 8;
+      const chord = song.chords[bar];
+      const eighth = 60 / lv.bpm / 2;
+      const tone = (f, len, type, volume, attack = 0.006) => this.playTone(f, len, { at, type, volume, attack, isBgm: true });
+
+      if (s % 2 === 0) {
+        const line = song.bars[bar];
+        const i = s / 2;
+        if (line[i] != null) {
+          let hold = 1;
+          while (i + hold < 8 && line[i + hold] == null && hold < 3) hold++;
+          const f = this.pitch(line[i]);
+          const len = eighth * (hold + 0.35);
+          tone(f, len, 'triangle', soft ? 0.2 : 0.27);
+          tone(f, len * 0.7, 'square', soft ? 0.018 : 0.042);
+          tone(f * 2, len * 0.45, 'sine', soft ? 0.05 : 0.07);
+        }
+      }
+      if (lv.chord.includes(s)) {
+        for (const n of [0, 2, 4]) tone(this.pitch(chord + n, -1), eighth * (soft ? 3 : 0.9), 'triangle', soft ? 0.05 : 0.07);
+      }
+      if (lv.bass.includes(s)) {
+        const f = this.pitch(chord, -2) * (s % 8 === 6 ? 1.5 : 1);
+        tone(f, eighth * 1.1, 'triangle', 0.15);
+        tone(f * 2, eighth * 0.8, 'square', 0.022);
+      }
+      if (lv.kick.includes(s)) this.playTone(150, 0.13, { at, slideTo: 44, volume: 0.24, isBgm: true, attack: 0.004 });
+      if (lv.hat.includes(s)) this.playNoiseBurst(0.04, { at, filter: 'highpass', freq: 6800, q: 0.7, volume: 0.05, isBgm: true });
+      if (!soft && (s === 4 || s === 12)) this.playNoiseBurst(0.1, { at, freq: 1900, q: 0.8, volume: 0.09, isBgm: true });
     }
 
     stopBgm() {
@@ -299,6 +378,10 @@
         window.clearInterval(this.bgmTimer);
         this.bgmTimer = null;
       }
+    }
+
+    keepBgm() {
+      if (this.bgmEnabled && !this.bgmTimer) this.startBgm();
     }
 
     toggleSfx() {

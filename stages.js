@@ -21,8 +21,7 @@
       decorType: 'dune',
       bossName: 'GOLD REX',
       bossColors: ['#E89611', '#FFE066', '#FFF3B0'],
-      bossPattern: 'scales',
-      bgmNotes: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 783.99]
+      bossPattern: 'scales'
     },
     {
       id: 2,
@@ -41,8 +40,7 @@
       decorType: 'grass',
       bossName: 'BONE TITAN',
       bossColors: ['#EFE8DF', '#C7B8A8', '#8D4949'],
-      bossPattern: 'ribs',
-      bgmNotes: [587.33, 739.99, 880.0, 739.99, 659.25, 783.99, 987.77, 880.0]
+      bossPattern: 'ribs'
     },
     {
       id: 3,
@@ -62,8 +60,7 @@
       water: true,
       bossName: 'FROST WYRM',
       bossColors: ['#228BE6', '#A5D8FF', '#FFFFFF'],
-      bossPattern: 'crystal',
-      bgmNotes: [523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33]
+      bossPattern: 'crystal'
     },
     {
       id: 4,
@@ -82,8 +79,7 @@
       decorType: 'snow',
       bossName: 'SHADOW KING',
       bossColors: ['#23263A', '#FFD43B', '#4CC9F0'],
-      bossPattern: 'armor',
-      bgmNotes: [659.25, 783.99, 987.77, 783.99, 698.46, 880.0, 1046.5, 987.77]
+      bossPattern: 'armor'
     },
     {
       id: 5,
@@ -103,8 +99,7 @@
       water: true,
       bossName: 'SERAPH DRAGON',
       bossColors: ['#FFB82E', '#FFF6D6', '#74D4FF'],
-      bossPattern: 'angel',
-      bgmNotes: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 880.0, 783.99]
+      bossPattern: 'angel'
     },
     {
       id: 6,
@@ -123,8 +118,7 @@
       decorType: 'lava',
       bossName: 'MAGMA DRAKE',
       bossColors: ['#E8381A', '#FFB82E', '#2A1818'],
-      bossPattern: 'spiky',
-      bgmNotes: [440.0, 523.25, 659.25, 587.33, 523.25, 659.25, 783.99, 659.25]
+      bossPattern: 'spiky'
     },
     {
       id: 7,
@@ -143,8 +137,7 @@
       decorType: 'sakura',
       bossName: 'SAKURA EMPEROR',
       bossColors: ['#E6397A', '#FFFFFF', '#FFD43B'],
-      bossPattern: 'diamond',
-      bgmNotes: [587.33, 659.25, 880.0, 987.77, 880.0, 659.25, 783.99, 659.25]
+      bossPattern: 'diamond'
     },
     {
       id: 8,
@@ -163,8 +156,7 @@
       decorType: 'crystal',
       bossName: 'AMETHYST LORD',
       bossColors: ['#6C5CE7', '#E5DBFF', '#4DE2FF'],
-      bossPattern: 'crystal',
-      bgmNotes: [523.25, 622.25, 783.99, 932.33, 783.99, 622.25, 698.46, 783.99]
+      bossPattern: 'crystal'
     },
     {
       id: 9,
@@ -183,8 +175,7 @@
       decorType: 'candy',
       bossName: 'SUGAR TITAN',
       bossColors: ['#FF4D79', '#FFE066', '#4DE2FF'],
-      bossPattern: 'rainbow',
-      bgmNotes: [659.25, 783.99, 880.0, 1046.5, 987.77, 880.0, 783.99, 659.25]
+      bossPattern: 'rainbow'
     },
     {
       id: 10,
@@ -203,8 +194,7 @@
       decorType: 'clouds',
       bossName: 'OMEGA DRAGON',
       bossColors: ['#FFB703', '#FFFFFF', '#33B5FF'],
-      bossPattern: 'angel',
-      bgmNotes: [523.25, 659.25, 783.99, 1046.5, 1174.66, 1046.5, 987.77, 1046.5]
+      bossPattern: 'angel'
     },
     {
       id: 11,
@@ -220,8 +210,7 @@
       decorType: 'sunflower',
       bossName: 'SUNNY GIANT',
       bossColors: ['#FFC107', '#6B3F14', '#FFF3B0'],
-      bossPattern: 'spotted',
-      bgmNotes: [587.33, 739.99, 880.0, 1174.66, 987.77, 880.0, 739.99, 659.25]
+      bossPattern: 'spotted'
     },
     {
       id: 12,
@@ -238,8 +227,7 @@
       water: true,
       bossName: 'KRAKEN KING',
       bossColors: ['#7A2BD9', '#5CE0FF', '#FF8A65'],
-      bossPattern: 'spotted',
-      bgmNotes: [440.0, 554.37, 659.25, 880.0, 739.99, 659.25, 554.37, 493.88]
+      bossPattern: 'spotted'
     },
     {
       id: 13,
@@ -255,8 +243,7 @@
       decorType: 'mushroom',
       bossName: 'MUSHROOM KING',
       bossColors: ['#E03131', '#FFFFFF', '#FFE8CC'],
-      bossPattern: 'dots',
-      bgmNotes: [523.25, 622.25, 783.99, 622.25, 698.46, 830.61, 1046.5, 783.99]
+      bossPattern: 'dots'
     },
     {
       id: 14,
@@ -272,8 +259,7 @@
       decorType: 'maple',
       bossName: 'MAPLE DRAGON',
       bossColors: ['#D9480F', '#FFD43B', '#862E00'],
-      bossPattern: 'tiger',
-      bgmNotes: [493.88, 587.33, 739.99, 659.25, 587.33, 739.99, 880.0, 739.99]
+      bossPattern: 'tiger'
     },
     {
       id: 15,
@@ -290,8 +276,7 @@
       dark: true,
       bossName: 'GALAXY SERPENT',
       bossColors: ['#C93FD6', '#FFE066', '#8CE8FF'],
-      bossPattern: 'star',
-      bgmNotes: [659.25, 830.61, 987.77, 1244.51, 987.77, 830.61, 739.99, 830.61]
+      bossPattern: 'star'
     },
     {
       id: 16,
@@ -307,8 +292,7 @@
       decorType: 'doodle',
       bossName: 'ROBO REX',
       bossColors: ['#339AF0', '#FFD43B', '#FA5252'],
-      bossPattern: 'armor',
-      bgmNotes: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 783.99]
+      bossPattern: 'armor'
     },
     {
       id: 17,
@@ -324,8 +308,7 @@
       decorType: 'footprint',
       bossName: 'T-REX KING',
       bossColors: ['#8A5A2B', '#FFE066', '#4A2C10'],
-      bossPattern: 'tiger',
-      bgmNotes: [392.0, 466.16, 587.33, 523.25, 466.16, 587.33, 698.46, 587.33]
+      bossPattern: 'tiger'
     },
     {
       id: 18,
@@ -341,8 +324,7 @@
       decorType: 'lemon',
       bossName: 'LEMON SHARK',
       bossColors: ['#1098AD', '#FFFFFF', '#FFE066'],
-      bossPattern: 'ribs',
-      bgmNotes: [587.33, 698.46, 880.0, 1046.5, 880.0, 932.33, 783.99, 698.46]
+      bossPattern: 'ribs'
     },
     {
       id: 19,
@@ -359,8 +341,7 @@
       dark: true,
       bossName: 'NEON CYBORG',
       bossColors: ['#12B5CB', '#F72585', '#1B1F3B'],
-      bossPattern: 'armor',
-      bgmNotes: [440.0, 523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 523.25]
+      bossPattern: 'armor'
     },
     {
       id: 20,
@@ -377,8 +358,7 @@
       dark: true,
       bossName: 'COSMIC EMPEROR',
       bossColors: ['#FFD43B', '#FFFFFF', '#FF6BD6'],
-      bossPattern: 'angel',
-      bgmNotes: [523.25, 659.25, 783.99, 1046.5, 1318.51, 1174.66, 1046.5, 1318.51]
+      bossPattern: 'angel'
     }
   ];
 
