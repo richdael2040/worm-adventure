@@ -19,7 +19,10 @@
     { colors: ['#232634', '#FFD43B', '#3E435A'], pattern: 'armor',   spike: '#FFD43B', splatter: '#343A40', avatar: '⚡' },
     { colors: ['#E8F1F8', '#B6D0E8', '#FFFFFF'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#74C0FC', avatar: '❄️' },
     { colors: ['#F03E8F', '#FFA8D5', '#FFFFFF'], pattern: 'diamond', spike: '#FFE066', splatter: '#F03E8F', avatar: '🦄' },
-    { colors: ['#FFB703', '#FFF3B0', '#74C0FC'], pattern: 'angel',   spike: '#FFFFFF', splatter: '#FFD43B', avatar: '👑' }
+    { colors: ['#FFB703', '#FFF3B0', '#74C0FC'], pattern: 'angel',   spike: '#FFFFFF', splatter: '#FFD43B', avatar: '👑' },
+    { colors: ['#FF922B', '#2B1B12', '#FFF3E0'], pattern: 'tiger',   spike: '#FFFFFF', splatter: '#FF922B', avatar: '🐯' },
+    { colors: ['#2FB344', '#0F5B25', '#FF4D67'], pattern: 'watermelon', spike: '#FF4D67', splatter: '#FF4D67', avatar: '🍉' },
+    { colors: ['#22B8CF', '#FFFFFF', '#C5F6FA'], pattern: 'heart',   spike: '#FFFFFF', splatter: '#22B8CF', avatar: '💙' }
   ];
 
   const RIVAL_NAMES = [
@@ -38,7 +41,7 @@
   const GROWTH = { pellet: 0.0008, killShare: 0.05, orbShare: 0.055 };
   const FEVER = { seconds: 7, eatRatio: 2.2, perKill: 9, perNearMiss: 18 };
   function easeFor(stageId) {
-    const t = (stageId - 1) / 49;
+    const t = Math.min(1, (stageId - 1) / 49);
     return {
       hunters: stageId <= 5 ? 0 : (stageId <= 35 ? 1 : 2),
       windup: 1.0 - t * 0.25,
@@ -53,7 +56,7 @@
   const DEBRIS_CAP = 240;
   const PARTICLE_CAP = 220;
 
-  const TOTAL_STAGES = (global.WormGame && global.WormGame.TOTAL_STAGES) || 50;
+  const TOTAL_STAGES = (global.WormGame && global.WormGame.TOTAL_STAGES) || 100;
   const MAX_STARS = TOTAL_STAGES * 3;
 
   function loadProgress() {
@@ -61,8 +64,10 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
+        let unlockedStage = Math.max(1, Math.min(TOTAL_STAGES, p.unlockedStage || 1));
+        while (unlockedStage < TOTAL_STAGES && p.stars?.[String(unlockedStage)]) unlockedStage++;
         return {
-          unlockedStage: Math.max(1, Math.min(TOTAL_STAGES, p.unlockedStage || 1)),
+          unlockedStage,
           stars: p.stars || {},
           coins: Number(p.coins) || 0,
           upgrades: {
@@ -114,7 +119,7 @@
 
   function isHatUnlocked(prog, hat) {
     if (prog.unlockAll || hat.unlockStars <= 0) return true;
-    if (hat.id === 'royal' && prog.stars[String(TOTAL_STAGES)]) return true;
+    if (hat.id === 'royal' && prog.stars['50']) return true;
     return getTotalStars(prog) >= hat.unlockStars;
   }
 
@@ -664,7 +669,7 @@
       document.getElementById('title-coin-count').textContent = this.progress.coins.toLocaleString();
       document.getElementById('lobby-star-count').textContent = getTotalStars(this.progress);
       document.getElementById('title-progress-badge').textContent = `${stage.id}. ${stage.world.name} · ${stage.world.enName}`;
-      document.getElementById('title-boss-badge').textContent = `BOSS Lv${stage.bossLevel.toLocaleString()} · 50스테이지 지도 🗺️`;
+      document.getElementById('title-boss-badge').textContent = `BOSS Lv${stage.bossLevel.toLocaleString()} · ${TOTAL_STAGES}스테이지 지도 🗺️`;
 
       const grid = document.getElementById('upgrade-grid');
       grid.innerHTML = '';
@@ -720,7 +725,7 @@
 
       for (const world of this.WG.WORLDS) {
         const worldCard = document.createElement('section');
-        worldCard.className = 'world-card';
+        worldCard.className = `world-card${world.dark ? ' is-dark' : ''}`;
         worldCard.style.background = `linear-gradient(135deg, ${world.bgGradient[0]}, ${world.bgGradient[1]})`;
 
         const header = document.createElement('div');
@@ -768,6 +773,8 @@
         worldCard.appendChild(grid);
         container.appendChild(worldCard);
       }
+      const open = container.querySelectorAll('.stage-node.unlocked');
+      (container.querySelector('.is-next') || open[open.length - 1])?.scrollIntoView({ block: 'center' });
     }
 
     renderWardrobeScreen() {
@@ -1189,7 +1196,7 @@
       const w = st.worm;
       const ringMin = Math.max(44, this.viewRadius() * 1.15);
       const ringMax = ringMin + 32;
-      const target = 15 + Math.round((st.stage.id / TOTAL_STAGES) * 5);
+      const target = 15 + Math.round(Math.min(1, st.stage.id / 50) * 5);
       const spare = [];
       let near = 0;
       for (let i = st.rivals.length - 1; i >= 0; i--) {
@@ -2106,7 +2113,7 @@
       window.setTimeout(() => {
         if (this.state !== st || st.mode !== 'clear') return;
 
-        document.getElementById('clear-badge').textContent = isFinal ? 'ALL 50 CLEAR!' : 'MY SCORE';
+        document.getElementById('clear-badge').textContent = isFinal ? `ALL ${TOTAL_STAGES} CLEAR!` : 'MY SCORE';
         document.getElementById('ms-rank-text').textContent = `🔥 최고 ${st.stats.maxCombo}콤보`;
         document.getElementById('ms-kills-text').textContent = `👑 KILLS ${st.kills}`;
         document.getElementById('clear-stars').innerHTML = [1, 2, 3]
@@ -2382,9 +2389,13 @@
       if (st.floatAcc > 0 && st.floatTimer <= 0 && this.renderer) {
         st.floatTimer = 0.14;
         const sc = this.renderer.worldToScreen(w.x, w.z, 1.2);
+        const text = `+${st.floatAcc.toLocaleString()}`;
+        const size = st.floatBig ? 23 : 16;
+        const half = text.length * size * 0.33;
+        const x = sc.x + 18 + String(w.level).length * 6 + half + Math.random() * 10;
         st.floatingTexts.push({
-          x: sc.x + 46 + Math.random() * 16, y: sc.y - 8 - Math.random() * 12, text: `+${st.floatAcc.toLocaleString()}`,
-          color: st.floatBig ? '#FFE066' : '#FFFFFF', size: st.floatBig ? 23 : 16, life: 0.7, maxLife: 0.7
+          x: Math.min(this.renderer.width - half - 4, x), y: sc.y - 8 - Math.random() * 12, text,
+          color: st.floatBig ? '#FFE066' : '#FFFFFF', size, life: 0.7, maxLife: 0.7
         });
         if (st.floatingTexts.length > 9) st.floatingTexts.shift();
         st.floatAcc = 0;

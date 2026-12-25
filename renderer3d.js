@@ -39,6 +39,24 @@
   const FONT_KO = '"Jua", "Arial Black", "Archivo Black", sans-serif';
   const JAW_HINGE = { y: 0.06, z: -0.42 };
 
+  function starPath(ctx, x, y, r, points, inner) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / points;
+      const d = i % 2 ? r * inner : r;
+      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+  }
+
+  function heartPath(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 0.9);
+    ctx.bezierCurveTo(x - r * 1.5, y - r * 0.2, x - r * 0.75, y - r * 1.15, x, y - r * 0.4);
+    ctx.bezierCurveTo(x + r * 0.75, y - r * 1.15, x + r * 1.5, y - r * 0.2, x, y + r * 0.9);
+    ctx.closePath();
+  }
+
   function mergeColored(parts) {
     const THREE = global.THREE;
     const out = mergeGeos(parts.map(([g]) => g));
@@ -313,7 +331,7 @@
       ctx.fillStyle = world.groundColor;
       ctx.fillRect(0, 0, 512, 512);
 
-      if (world.id === 3 || world.id === 5) {
+      if (world.water) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
         for (let i = 0; i < 36; i++) {
           const sx = (i * 89 + 23) % 512;
@@ -394,6 +412,35 @@
             ctx.fill();
             ctx.fillStyle = c1;
           }
+        }
+      } else if (pattern === 'tiger') {
+        ctx.fillStyle = c1;
+        for (let y = -8; y < 128; y += 32) {
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(64 + s * 66, y);
+            ctx.quadraticCurveTo(64 + s * 34, y + 6, 64 + s * 8, y + 22);
+            ctx.quadraticCurveTo(64 + s * 36, y + 22, 64 + s * 66, y + 17);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      } else if (pattern === 'watermelon') {
+        ctx.strokeStyle = c1;
+        ctx.lineWidth = 11;
+        ctx.lineJoin = 'round';
+        for (let x = 0; x <= 128; x += 32) {
+          ctx.beginPath();
+          for (let y = -8; y <= 136; y += 16) ctx.lineTo(x + ((y / 16) % 2 ? 5 : -5), y);
+          ctx.stroke();
+        }
+      } else if (pattern === 'heart' || pattern === 'star' || pattern === 'dots') {
+        ctx.fillStyle = c1;
+        for (const [x, y, r] of [[32, 32, 17], [96, 32, 17], [0, 96, 17], [64, 96, 17], [128, 96, 17]]) {
+          if (pattern === 'heart') heartPath(ctx, x, y, r);
+          else if (pattern === 'star') starPath(ctx, x, y, r + 3, 5, 0.46);
+          else { ctx.beginPath(); ctx.arc(x, y, r - 1, 0, Math.PI * 2); }
+          ctx.fill();
         }
       } else if (pattern === 'spotted') {
         ctx.fillStyle = c2;
@@ -919,6 +966,135 @@
             ctx.closePath();
             ctx.fill();
           }
+        } else if (type === 'sunflower') {
+          for (let i = 0; i < 14; i++) blob(64 + Math.cos(i * 0.449) * 36, 64 + Math.sin(i * 0.449) * 36, 17, 8, i % 2 ? '#FFC107' : '#FFDD4A', i * 0.449);
+          blob(64, 64, 25, 25, '#7A4A1C');
+          for (let i = 0; i < 16; i++) blob(64 + Math.cos(i * 2.4) * (3 + i * 1.2), 64 + Math.sin(i * 2.4) * (3 + i * 1.2), 2.2, 2.2, '#A9713A');
+        } else if (type === 'bubble') {
+          for (const [x, y, r] of [[44, 74, 30], [88, 48, 20], [82, 96, 13], [34, 28, 10]]) {
+            blob(x, y, r, r, 'rgba(255, 255, 255, 0.16)');
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+            blob(x - r * 0.36, y - r * 0.4, r * 0.24, r * 0.16, 'rgba(255, 255, 255, 0.85)', -0.7);
+          }
+        } else if (type === 'mushroom') {
+          for (const [x, y, r, c] of [[50, 72, 34, '#E8443C'], [94, 42, 20, '#F59F3A'], [96, 98, 14, '#B06AD8']]) {
+            blob(x, y + r * 0.16, r, r, 'rgba(60, 40, 20, 0.2)');
+            blob(x, y, r, r, c);
+            for (const [dx, dy, s] of [[0, 0, 0.24], [-0.52, -0.3, 0.17], [0.5, -0.36, 0.18], [-0.32, 0.52, 0.17], [0.46, 0.44, 0.15]]) blob(x + dx * r, y + dy * r, s * r, s * r, '#FFFFFF');
+          }
+        } else if (type === 'maple') {
+          for (const [x, y, s, c, rot] of [[46, 50, 32, '#E8501E', 0.3], [90, 88, 25, '#D42F1C', 2.1], [96, 34, 17, '#FFC93C', 4]]) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = c;
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const a = -Math.PI / 2 + i * 0.628;
+              const r = i === 5 ? s * 0.3 : (i % 2 ? s * 0.42 : s);
+              ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(110, 36, 8, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -s * 0.6);
+            ctx.lineTo(0, s);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (type === 'star') {
+          for (const [x, y, s, a] of [[44, 48, 22, 0.8], [92, 84, 14, 0.62], [36, 98, 8, 0.7], [98, 32, 7, 0.75], [68, 112, 5, 0.6]]) {
+            const g = ctx.createRadialGradient(x, y, 1, x, y, s * 1.5);
+            g.addColorStop(0, `rgba(255, 246, 190, ${a * 0.55})`);
+            g.addColorStop(1, 'rgba(255, 246, 190, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(x - s * 1.5, y - s * 1.5, s * 3, s * 3);
+            ctx.fillStyle = `rgba(255, 250, 214, ${a})`;
+            starPath(ctx, x, y, s, 4, 0.26);
+            ctx.fill();
+          }
+        } else if (type === 'doodle') {
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(255, 107, 107, 0.7)';
+          heartPath(ctx, 38, 42, 21);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(51, 154, 240, 0.66)';
+          ctx.beginPath();
+          for (let a = 0; a < 15; a += 0.3) ctx.lineTo(90 + Math.cos(a) * a * 1.5, 92 + Math.sin(a) * a * 1.5);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(250, 176, 5, 0.8)';
+          ctx.beginPath();
+          ctx.arc(94, 32, 11, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 8; i++) {
+            const a = i * 0.785;
+            ctx.beginPath();
+            ctx.moveTo(94 + Math.cos(a) * 17, 32 + Math.sin(a) * 17);
+            ctx.lineTo(94 + Math.cos(a) * 24, 32 + Math.sin(a) * 24);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(55, 178, 77, 0.66)';
+          starPath(ctx, 34, 98, 19, 5, 0.46);
+          ctx.stroke();
+        } else if (type === 'footprint') {
+          const c = 'rgba(24, 82, 32, 0.42)';
+          blob(64, 82, 21, 25, c);
+          for (const rot of [-0.62, 0, 0.62]) {
+            ctx.save();
+            ctx.translate(64, 88);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(-13, -20);
+            ctx.quadraticCurveTo(-13, -52, 0, -78);
+            ctx.quadraticCurveTo(13, -52, 13, -20);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (type === 'lemon') {
+          for (const [x, y, r] of [[52, 66, 38], [102, 34, 18]]) {
+            blob(x, y, r, r, '#F5B800');
+            blob(x, y, r * 0.88, r * 0.88, '#FFFBE0');
+            ctx.fillStyle = '#FFD21F';
+            for (let i = 0; i < 8; i++) {
+              const a = i * 0.785;
+              ctx.beginPath();
+              ctx.moveTo(x + Math.cos(a + 0.39) * r * 0.1, y + Math.sin(a + 0.39) * r * 0.1);
+              ctx.arc(x, y, r * 0.78, a + 0.07, a + 0.715);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else if (type === 'neon') {
+          const glow = (color, path) => {
+            for (const [w, a] of [[13, 0.14], [7, 0.3], [3, 0.95]]) {
+              ctx.globalAlpha = a;
+              ctx.strokeStyle = color;
+              ctx.lineWidth = w;
+              path();
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          };
+          glow('#4DE2FF', () => { ctx.beginPath(); ctx.arc(42, 46, 23, 0, Math.PI * 2); });
+          glow('#FF4FD8', () => heartPath(ctx, 92, 84, 21));
+          glow('#8CFF66', () => starPath(ctx, 38, 100, 15, 5, 0.46));
+          glow('#FFE03D', () => { ctx.beginPath(); ctx.arc(96, 32, 9, 0, Math.PI * 2); });
+        } else if (type === 'planet') {
+          for (let i = 0; i < 9; i++) blob(12 + ((i * 47) % 106), 10 + ((i * 71) % 108), 2, 2, 'rgba(255, 255, 255, 0.8)');
+          blob(60, 64, 28, 28, '#FFB45C');
+          blob(56, 55, 22, 5, 'rgba(255, 240, 200, 0.6)', -0.2);
+          blob(63, 74, 21, 4, 'rgba(206, 92, 48, 0.45)', -0.2);
+          ctx.strokeStyle = '#FFE9A8';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.ellipse(60, 64, 48, 13, -0.32, -0.45, Math.PI + 0.45);
+          ctx.stroke();
+          blob(108, 28, 10, 10, '#7CE0FF');
         } else {
           const col = type === 'snow' ? 'rgba(240, 251, 255, 0.8)' : 'rgba(255, 255, 255, 0.72)';
           blob(52, 70, 40, 27, col);
@@ -1071,8 +1247,8 @@
       if (key === this.decorKey) return;
       this.decorKey = key;
       const type = this.decorType;
-      const base = { lily: 6.6, snow: 7, clouds: 9, lava: 8, sakura: 4.4, crystal: 5, candy: 5, dune: 7.5, grass: 4.6, ripple: 6 }[type];
-      const chance = { lily: 0.72, clouds: 0.62, lava: 0.6, candy: 0.6, crystal: 0.6 }[type] || 0.82;
+      const base = { lily: 6.6, snow: 7, clouds: 9, lava: 8, sakura: 4.4, crystal: 5, candy: 5, dune: 7.5, grass: 4.6, ripple: 6, sunflower: 5.2, bubble: 6, mushroom: 5, maple: 5.4, star: 6, doodle: 6, footprint: 5.4, lemon: 5, neon: 6, planet: 7 }[type];
+      const chance = { lily: 0.72, clouds: 0.62, lava: 0.6, candy: 0.6, crystal: 0.6, sunflower: 0.62, mushroom: 0.6, lemon: 0.55, planet: 0.42, doodle: 0.6, neon: 0.55 }[type] || 0.82;
       const limit = this.arenaR - 6;
       this.decorBatch.begin();
       for (let ix = cx - span; ix <= cx + span; ix++) {

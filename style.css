@@ -818,6 +818,8 @@ html, body {
 }
 .world-title-row h3 { font-family: var(--font-display); font-size: 1.2rem; margin: 0; }
 .world-title-row p { margin: 2px 0 0; font-size: 0.88rem; color: var(--ink-soft); font-weight: 700; }
+.world-card.is-dark .world-title-row h3 { color: #FFFFFF; }
+.world-card.is-dark .world-title-row p { color: rgba(255, 255, 255, 0.86); }
 
 .stage-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
 
