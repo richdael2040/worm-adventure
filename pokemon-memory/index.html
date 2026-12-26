@@ -28,7 +28,7 @@
         <div class="home-top-left">
           <button id="btn-open-dex" class="dex-pill" type="button" aria-label="포켓몬 도감 열기">
             <span class="dex-icon" aria-hidden="true">📖</span>
-            <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">100</span></span>
+            <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">1025</span></span>
           </button>
           <a class="switch-pill" href="../chiikawa-memory/index.html" aria-label="치이카와 메모리 카드로 이동">🎀 치이카와</a>
         </div>
@@ -42,11 +42,11 @@
 
       <div class="home-hero">
         <div class="hero-sprites" aria-hidden="true">
-          <img src="sprites/1.png" alt="" class="hero-poke hp-1" />
-          <img src="sprites/4.png" alt="" class="hero-poke hp-2" />
-          <img src="sprites/25.png" alt="" class="hero-poke hp-main" />
-          <img src="sprites/7.png" alt="" class="hero-poke hp-3" />
-          <img src="sprites/133.png" alt="" class="hero-poke hp-4" />
+          <img src="sprites/1.webp" alt="" class="hero-poke hp-1" />
+          <img src="sprites/4.webp" alt="" class="hero-poke hp-2" />
+          <img src="sprites/25.webp" alt="" class="hero-poke hp-main" />
+          <img src="sprites/7.webp" alt="" class="hero-poke hp-3" />
+          <img src="sprites/133.webp" alt="" class="hero-poke hp-4" />
         </div>
         <h1 class="game-title">
           <span class="title-poke">포켓몬</span>
@@ -71,6 +71,10 @@
 
       <div class="season-section">
         <div id="season-tabs" class="season-tabs" role="tablist" aria-label="포켓몬 시즌 팩"></div>
+        <div id="season-progress" class="season-progress" aria-live="polite">
+          <div class="sp-track"><div id="sp-fill" class="sp-fill"></div></div>
+          <span id="sp-label" class="sp-label">시즌 1 · 관동 0/151 (151마리 남음)</span>
+        </div>
       </div>
 
       <div class="diff-grid" role="radiogroup" aria-label="난이도 선택">
@@ -260,6 +264,15 @@
         <strong id="r-score">1,450점</strong>
       </div>
 
+      <div id="result-season-progress" class="result-season-progress hidden">
+        <div class="rsp-head">
+          <span id="rsp-title">시즌 1 · 관동 도감</span>
+          <strong id="rsp-count">0/151 (0%)</strong>
+        </div>
+        <div class="rsp-track"><div id="rsp-fill" class="rsp-fill"></div></div>
+        <div id="rsp-complete" class="rsp-complete hidden">👑 시즌 도감 100% 완성! 축하해요!</div>
+      </div>
+
       <div id="result-new-dex" class="result-new-dex hidden">
         <div class="new-dex-title">📖 도감에 새로 등록된 포켓몬!</div>
         <div id="result-new-dex-list" class="new-dex-list"></div>
@@ -279,12 +292,20 @@
     <div class="modal-card dex-card">
       <div class="dex-header">
         <div>
-          <h2 id="dex-title" class="dex-title">포켓몬 도감</h2>
-          <p class="dex-sub">카드를 맞춰 잡은 포켓몬이 모여요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">100</span>)</p>
+          <h2 id="dex-title" class="dex-title">포켓몬 전국도감</h2>
+          <p class="dex-sub">시즌별로 모든 포켓몬을 모아 보세요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">1025</span> · <span id="dex-modal-pct">0%</span>)</p>
         </div>
         <button id="btn-close-dex" class="icon-btn dex-close" type="button" aria-label="도감 닫기">✕</button>
       </div>
       <div id="dex-season-tabs" class="dex-season-tabs" role="tablist" aria-label="도감 시즌 필터"></div>
+      <div class="dex-toolbar">
+        <div class="dex-prog-track"><div id="dex-prog-fill" class="dex-prog-fill"></div></div>
+        <div id="dex-filter-tabs" class="dex-filter-tabs" role="tablist" aria-label="포획 상태 필터">
+          <button class="dex-f-btn active" data-filter="all" type="button">전체</button>
+          <button class="dex-f-btn" data-filter="uncaught" type="button">미포획</button>
+          <button class="dex-f-btn" data-filter="caught" type="button">포획</button>
+        </div>
+      </div>
       <div id="dex-grid" class="dex-grid"></div>
     </div>
   </div>

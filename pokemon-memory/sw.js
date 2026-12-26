@@ -1,5 +1,5 @@
-const CACHE = 'poke-mem-55000ea3d3f0';
-const CORE_FILES = ["./", "index.html", "style.css", "pokemon-data.js", "audio.js", "game.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "web.js", "sprites/1.png", "sprites/4.png", "sprites/7.png", "sprites/25.png", "sprites/133.png"];
+const CACHE = 'poke-mem-d742ffd1aa77';
+const CORE_FILES = ["./", "index.html", "style.css", "pokemon-data.js", "audio.js", "game.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "web.js", "sprites/1.webp", "sprites/4.webp", "sprites/7.webp", "sprites/25.webp", "sprites/133.webp"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE_FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('poke-mem-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

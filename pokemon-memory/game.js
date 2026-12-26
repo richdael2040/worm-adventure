@@ -14,7 +14,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         const muted = !!parsed.muted;
-        const validSeason = POKEMON_SEASONS.some((s) => s.id === parsed.season) ? parsed.season : 'all';
+        const validSeason = POKEMON_SEASONS.some((s) => s.id === parsed.season) ? parsed.season : 's1';
         return {
           muted,
           bgmMuted: typeof parsed.bgmMuted === 'boolean' ? parsed.bgmMuted : muted,
@@ -24,7 +24,7 @@
         };
       }
     } catch (e) {}
-    return { muted: false, bgmMuted: false, season: 'all', caught: [], records: {} };
+    return { muted: false, bgmMuted: false, season: 's1', caught: [], records: {} };
   }
 
   function writeSave(save) {
@@ -108,8 +108,11 @@
 
       this.selectedMode = 'solo';
       this.selectedDiff = 'normal';
-      this.selectedSeason = this.save.season || 'all';
-      this.dexSeason = 'all';
+      this.selectedSeason = this.save.season || 's1';
+      this.dexSeason = 's1';
+      this.dexFilter = 'all';
+      this.dexRenderList = [];
+      this.dexRenderPos = 0;
 
       this.state = {
         phase: 'home', // 'home' | 'peek' | 'playing' | 'ended'
@@ -164,18 +167,30 @@
       return list.length >= minNeeded ? list : POKEMON_LIST;
     }
 
+    getSeasonMeta(seasonId = this.selectedSeason) {
+      return POKEMON_SEASONS.find((s) => s.id === seasonId) || POKEMON_SEASONS[0];
+    }
+
+    getSeasonStats(seasonId = this.selectedSeason) {
+      const list = seasonId === 'all' ? POKEMON_LIST : POKEMON_LIST.filter((p) => p.season === seasonId);
+      const caughtSet = new Set(this.save.caught);
+      let caught = 0;
+      for (const p of list) if (caughtSet.has(p.id)) caught += 1;
+      const total = list.length;
+      const pct = total ? Math.round((caught / total) * 100) : 0;
+      return { caught, total, remain: Math.max(0, total - caught), pct, complete: total > 0 && caught >= total };
+    }
+
     buildSeasonTabs() {
       const wrap = $('season-tabs');
       if (!wrap) return;
       wrap.innerHTML = '';
       POKEMON_SEASONS.forEach((sec) => {
-        const count = sec.id === 'all' ? POKEMON_LIST.length : POKEMON_LIST.filter((p) => p.season === sec.id).length;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'season-pill';
         btn.dataset.season = sec.id;
         btn.setAttribute('role', 'tab');
-        btn.innerHTML = `<span>${sec.short}</span><span class="s-cnt">${count}</span>`;
         bindTap(btn, () => {
           this.unlockAudioOnce();
           this.sound.tap();
@@ -189,10 +204,10 @@
     }
 
     preloadSprites() {
-      const pool = this.getSeasonPool(this.selectedSeason).slice(0, 20);
+      const pool = this.getSeasonPool(this.selectedSeason).slice(0, 16);
       pool.forEach((p) => {
         const img = new Image();
-        img.src = `sprites/${p.id}.png`;
+        img.src = `sprites/${p.id}.webp`;
       });
     }
 
@@ -305,6 +320,23 @@
           $('modal-dex').classList.add('hidden');
         }
       });
+      document.querySelectorAll('#dex-filter-tabs .dex-f-btn').forEach((btn) => {
+        bindTap(btn, () => {
+          this.sound.tap();
+          this.dexFilter = btn.dataset.filter || 'all';
+          this.renderDex();
+        });
+      });
+      const dexGrid = $('dex-grid');
+      if (dexGrid) {
+        dexGrid.addEventListener('scroll', () => {
+          if (this.dexRenderPos < this.dexRenderList.length) {
+            if (dexGrid.scrollTop + dexGrid.clientHeight >= dexGrid.scrollHeight - 260) {
+              this.appendDexBatch();
+            }
+          }
+        }, { passive: true });
+      }
 
       bindTap($('btn-back-home'), () => {
         this.sound.tap();
@@ -380,10 +412,28 @@
       });
 
       document.querySelectorAll('#season-tabs .season-pill').forEach((btn) => {
-        const active = btn.dataset.season === this.selectedSeason;
+        const secId = btn.dataset.season;
+        const sec = this.getSeasonMeta(secId);
+        const st = this.getSeasonStats(secId);
+        const active = secId === this.selectedSeason;
         btn.classList.toggle('active', active);
+        btn.classList.toggle('is-complete', st.complete);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        const crown = st.complete ? '👑 ' : '';
+        btn.innerHTML = `<span>${crown}${sec.short}</span><span class="s-cnt">${st.caught}/${st.total}</span>`;
       });
+
+      const curMeta = this.getSeasonMeta(this.selectedSeason);
+      const curSt = this.getSeasonStats(this.selectedSeason);
+      const fillEl = $('sp-fill');
+      const lblEl = $('sp-label');
+      if (fillEl) fillEl.style.width = `${curSt.pct}%`;
+      if (lblEl) {
+        lblEl.classList.toggle('is-complete', curSt.complete);
+        lblEl.textContent = curSt.complete
+          ? `👑 ${curMeta.label} 완성! (${curSt.total}/${curSt.total})`
+          : `${curMeta.label} ${curSt.caught}/${curSt.total} (${curSt.remain}마리 남음)`;
+      }
 
       $('mode-desc').textContent = GAME_MODES[this.selectedMode].desc;
 
@@ -448,11 +498,9 @@
       const caughtSet = new Set(this.save.caught);
       const uncaught = shuffle(pool.filter((p) => !caughtSet.has(p.id)));
       const caught = shuffle(pool.filter((p) => caughtSet.has(p.id)));
-      const wantNew = Math.min(uncaught.length, Math.max(2, Math.ceil(pairCount * 0.6)));
-      const picked = uncaught.slice(0, wantNew);
-      const restPool = shuffle([...uncaught.slice(wantNew), ...caught]);
-      while (picked.length < pairCount && restPool.length) {
-        picked.push(restPool.pop());
+      const picked = uncaught.slice(0, pairCount);
+      if (picked.length < pairCount) {
+        picked.push(...caught.slice(0, pairCount - picked.length));
       }
       return shuffle(picked);
     }
@@ -461,6 +509,7 @@
       this.clearAllTimers();
       this.clearFx();
       const cfg = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
+      const beforeSeasonStats = this.getSeasonStats(this.selectedSeason);
 
       const chosen = this.pickPokemon(cfg.pairs);
       const deck = shuffle([...chosen, ...chosen]).map((poke, idx) => ({
@@ -477,6 +526,8 @@
         phase: 'peek',
         mode,
         diff: cfg.id,
+        season: this.selectedSeason,
+        seasonWasComplete: beforeSeasonStats.complete,
         cards: deck,
         firstIdx: null,
         secondIdx: null,
@@ -540,7 +591,7 @@
               <span class="card-type-dot" aria-hidden="true"></span>
               <span class="card-caught-badge" aria-hidden="true"></span>
               <div class="card-art">
-                <img class="poke-img" src="sprites/${card.id}.png" alt="${card.name}" draggable="false" />
+                <img class="poke-img" src="sprites/${card.id}.webp" alt="${card.name}" draggable="false" />
               </div>
               <div class="poke-name">${card.name}</div>
             </div>
@@ -1275,17 +1326,37 @@
         }
       }
 
+      const rspWrap = $('result-season-progress');
+      if (rspWrap) {
+        const secId = s.season || this.selectedSeason || 's1';
+        const secMeta = this.getSeasonMeta(secId);
+        const st = this.getSeasonStats(secId);
+        const justCompleted = st.complete && !s.seasonWasComplete;
+        rspWrap.classList.remove('hidden');
+        $('rsp-title').textContent = `${secMeta.label} 도감`;
+        $('rsp-count').textContent = `${st.caught}/${st.total} (${st.pct}%)`;
+        $('rsp-fill').style.width = `${st.pct}%`;
+        const compEl = $('rsp-complete');
+        compEl.classList.toggle('hidden', !justCompleted);
+        if (justCompleted) {
+          compEl.textContent = `👑 ${secMeta.label} 100% 완성! 축하해요!`;
+        }
+      }
+
       const dexWrap = $('result-new-dex');
       const dexList = $('result-new-dex-list');
       if (s.newlyCaught.length > 0) {
         dexWrap.classList.remove('hidden');
-        dexList.innerHTML = s.newlyCaught
-          .slice(0, 6)
+        const chips = s.newlyCaught
+          .slice(0, 8)
           .map(
             (p) =>
-              `<span class="new-dex-chip"><img src="sprites/${p.id}.png" alt="${p.name}" />${p.name}</span>`
-          )
-          .join('');
+              `<span class="new-dex-chip"><img src="sprites/${p.id}.webp" alt="${p.name}" />${p.name}</span>`
+          );
+        if (s.newlyCaught.length > 8) {
+          chips.push(`<span class="new-dex-chip">+${s.newlyCaught.length - 8}마리 더!</span>`);
+        }
+        dexList.innerHTML = chips.join('');
       } else {
         dexWrap.classList.add('hidden');
       }
@@ -1309,35 +1380,44 @@
     }
 
     openDex() {
-      this.dexSeason = this.selectedSeason || 'all';
+      this.dexSeason = this.selectedSeason || 's1';
+      this.dexFilter = 'all';
       this.renderDex();
       $('modal-dex').classList.remove('hidden');
     }
 
     renderDex() {
       const caughtSet = new Set(this.save.caught);
-      const list =
+      const baseList =
         this.dexSeason === 'all'
           ? POKEMON_LIST
           : POKEMON_LIST.filter((p) => p.season === this.dexSeason);
-      const caughtInView = list.filter((p) => caughtSet.has(p.id)).length;
+      const st = this.getSeasonStats(this.dexSeason);
 
-      $('dex-modal-count').textContent = String(caughtInView);
+      $('dex-modal-count').textContent = String(st.caught);
       const totalEl = $('dex-modal-total');
-      if (totalEl) totalEl.textContent = String(list.length);
+      if (totalEl) totalEl.textContent = String(st.total);
+      const pctEl = $('dex-modal-pct');
+      if (pctEl) pctEl.textContent = `${st.pct}%`;
+      const progFill = $('dex-prog-fill');
+      if (progFill) progFill.style.width = `${st.pct}%`;
+
+      document.querySelectorAll('#dex-filter-tabs .dex-f-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.filter === this.dexFilter);
+      });
 
       const tabsEl = $('dex-season-tabs');
       if (tabsEl) {
         tabsEl.innerHTML = '';
         POKEMON_SEASONS.forEach((sec) => {
-          const secList = sec.id === 'all' ? POKEMON_LIST : POKEMON_LIST.filter((p) => p.season === sec.id);
-          const secCaught = secList.filter((p) => caughtSet.has(p.id)).length;
+          const sSt = this.getSeasonStats(sec.id);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `season-pill${sec.id === this.dexSeason ? ' active' : ''}`;
+          btn.className = `season-pill${sec.id === this.dexSeason ? ' active' : ''}${sSt.complete ? ' is-complete' : ''}`;
           btn.setAttribute('role', 'tab');
           btn.setAttribute('aria-selected', sec.id === this.dexSeason ? 'true' : 'false');
-          btn.innerHTML = `<span>${sec.short}</span><span class="s-cnt">${secCaught}/${secList.length}</span>`;
+          const crown = sSt.complete ? '👑 ' : '';
+          btn.innerHTML = `<span>${crown}${sec.short}</span><span class="s-cnt">${sSt.caught}/${sSt.total}</span>`;
           bindTap(btn, () => {
             this.sound.tap();
             this.dexSeason = sec.id;
@@ -1345,25 +1425,57 @@
           });
           tabsEl.appendChild(btn);
         });
+        const activeTab = tabsEl.querySelector('.season-pill.active');
+        if (activeTab && activeTab.scrollIntoView) {
+          activeTab.scrollIntoView({ inline: 'center', block: 'nearest' });
+        }
       }
+
+      this.dexRenderList =
+        this.dexFilter === 'caught'
+          ? baseList.filter((p) => caughtSet.has(p.id))
+          : this.dexFilter === 'uncaught'
+            ? baseList.filter((p) => !caughtSet.has(p.id))
+            : baseList;
+      this.dexRenderPos = 0;
 
       const grid = $('dex-grid');
       grid.scrollTop = 0;
-      grid.innerHTML = list
-        .map((p) => {
-          const unlocked = caughtSet.has(p.id);
-          const t = POKEMON_TYPES[p.type] || POKEMON_TYPES.normal;
-          return `
-            <div class="dex-item ${unlocked ? '' : 'locked'}"
-                 style="--type-color:${t.color};--type-border:${t.border};">
-              <span class="dex-num">#${String(p.id).padStart(3, '0')}</span>
-              <img src="sprites/${p.id}.png" alt="${unlocked ? p.name : '미발견'}" loading="lazy" />
-              <div class="dex-item-name">${unlocked ? p.name : '???'}</div>
-              <span class="dex-item-type">${unlocked ? t.ko : '미발견'}</span>
-            </div>
-          `;
-        })
-        .join('');
+      grid.innerHTML = '';
+
+      if (!this.dexRenderList.length) {
+        grid.innerHTML = `<div class="dex-empty">${
+          this.dexFilter === 'uncaught'
+            ? '👑 이 시즌의 모든 포켓몬을 다 모았어요!'
+            : '아직 포획한 포켓몬이 없어요. 카드를 맞춰 모아 보세요!'
+        }</div>`;
+        return;
+      }
+      this.appendDexBatch();
+    }
+
+    appendDexBatch() {
+      const grid = $('dex-grid');
+      if (!grid || this.dexRenderPos >= this.dexRenderList.length) return;
+      const caughtSet = new Set(this.save.caught);
+      const end = Math.min(this.dexRenderList.length, this.dexRenderPos + 96);
+      const html = [];
+      for (let i = this.dexRenderPos; i < end; i++) {
+        const p = this.dexRenderList[i];
+        const unlocked = caughtSet.has(p.id);
+        const t = POKEMON_TYPES[p.type] || POKEMON_TYPES.normal;
+        html.push(`
+          <div class="dex-item ${unlocked ? '' : 'locked'}"
+               style="--type-color:${t.color};--type-border:${t.border};">
+            <span class="dex-num">#${String(p.id).padStart(4, '0')}</span>
+            <img src="sprites/${p.id}.webp" alt="${unlocked ? p.name : '미발견'}" loading="lazy" decoding="async" />
+            <div class="dex-item-name">${unlocked ? p.name : '???'}</div>
+            <span class="dex-item-type">${unlocked ? t.ko : '미발견'}</span>
+          </div>
+        `);
+      }
+      grid.insertAdjacentHTML('beforeend', html.join(''));
+      this.dexRenderPos = end;
     }
   }
 
