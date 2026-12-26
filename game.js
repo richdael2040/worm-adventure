@@ -23,23 +23,23 @@
     },
     normal: {
       icon: '🔥', label: '보통',
-      bossMult: 1.25, preyShare: 0.54, rivalSpeed: 1.04, turnRate: 5.6,
-      chaseDist: 24, chaseSpeed: 1.02, leadSec: 0.30,
-      lungeDist: 13, lungeSpeed: 1.18, lungeSec: 0.65, lungeCd: 4.4,
-      fleeSpeed: 1.12, bossChaseDist: 34, bossSpeed: 0.82, bossDist: 112,
+      bossMult: 1.25, preyShare: 0.56, rivalSpeed: 1.02, turnRate: 5.4,
+      chaseDist: 22, chaseSpeed: 0.96, leadSec: 0.28,
+      lungeDist: 12, lungeSpeed: 1.14, lungeSec: 0.60, lungeCd: 4.5,
+      fleeSpeed: 1.10, bossChaseDist: 32, bossSpeed: 0.80, bossDist: 112,
       extraRivals: 5, rivalCapMult: 1.05, matchPlayerSpeed: 0.02,
-      growthMult: 0.84, startLvBonus: 0.02, startSpeedSec: 5, startMagnetSec: 6,
+      growthMult: 0.88, startLvBonus: 0.02, startSpeedSec: 5, startMagnetSec: 6,
       pickupCount: 2, shieldShare: 0.40, shieldSec: 7, spawnGrace: 1.6, bodyHitSegs: 8,
       skillShots: 4, coinMult: 1.4
     },
     hard: {
       icon: '💀', label: '어려움',
-      bossMult: 1.50, preyShare: 0.44, rivalSpeed: 1.09, turnRate: 6.6,
-      chaseDist: 30, chaseSpeed: 1.03, leadSec: 0.44,
-      lungeDist: 15, lungeSpeed: 1.20, lungeSec: 0.75, lungeCd: 3.2,
-      fleeSpeed: 1.18, bossChaseDist: 48, bossSpeed: 0.92, bossDist: 92,
-      extraRivals: 10, rivalCapMult: 1.20, matchPlayerSpeed: 0.028,
-      growthMult: 0.76, startLvBonus: 0, startSpeedSec: 0, startMagnetSec: 0,
+      bossMult: 1.50, preyShare: 0.46, rivalSpeed: 1.06, turnRate: 6.4,
+      chaseDist: 28, chaseSpeed: 0.99, leadSec: 0.40,
+      lungeDist: 14, lungeSpeed: 1.18, lungeSec: 0.70, lungeCd: 3.4,
+      fleeSpeed: 1.15, bossChaseDist: 44, bossSpeed: 0.90, bossDist: 94,
+      extraRivals: 10, rivalCapMult: 1.20, matchPlayerSpeed: 0.025,
+      growthMult: 0.78, startLvBonus: 0, startSpeedSec: 0, startMagnetSec: 0,
       pickupCount: 1, shieldShare: 0.30, shieldSec: 5, spawnGrace: 1.4, bodyHitSegs: 14,
       skillShots: 2, coinMult: 2.0
     }
@@ -95,7 +95,7 @@
     ]
   };
 
-  const GROWTH = { pellet: 0.00125, killShare: 0.085, orbShare: 0.125 };
+  const GROWTH = { pellet: 0.0014, killShare: 0.11, orbShare: 0.14 };
 
   const BODY_GAP = 0.55;
   const DUEL_GAP = 19;
@@ -247,13 +247,19 @@
   }
 
   function touches(head, segments, reach) {
-    for (const s of segments) {
+    return findTouchIndex(head, segments, reach) >= 0;
+  }
+
+  function findTouchIndex(head, segments, reach) {
+    const r2 = reach * reach;
+    for (let i = 0; i < segments.length; i++) {
+      const s = segments[i];
       const dx = head.x - s.x;
       if (dx > reach || dx < -reach) continue;
       const dz = head.z - s.z;
-      if (dx * dx + dz * dz < reach * reach) return true;
+      if (dx * dx + dz * dz < r2) return i;
     }
-    return false;
+    return -1;
   }
 
   class WormApp {
@@ -654,6 +660,14 @@
       return Math.round(base * (diff.bossMult || 1));
     }
 
+    calcStartLevel(stage) {
+      const up = (this.progress.upgrades && this.progress.upgrades.startLevel) || 1;
+      if (up <= 1) return stage.startLv;
+      const mulLv = Math.round(stage.startLv * (1 + (up - 1) * 0.28));
+      const addLv = stage.startLv + (up - 1) * Math.max(1, Math.round(stage.startLv * 0.25));
+      return Math.max(mulLv, addLv);
+    }
+
     rivalSpeedScale(diff = this.getDiff()) {
       const upLv = (this.progress.upgrades && this.progress.upgrades.speed) || 1;
       return (diff.rivalSpeed || 1) * (1 + (upLv - 1) * (diff.matchPlayerSpeed || 0));
@@ -794,8 +808,7 @@
             saveProgress(this.progress);
             this.sound.playCoin();
             if (this.state && this.state.mode === 'lobby') {
-              const upBoost = 1 + ((this.progress.upgrades.startLevel || 1) - 1) * 0.28;
-              const newLv = Math.round(this.state.stage.startLv * upBoost);
+              const newLv = this.calcStartLevel(this.state.stage);
               this.state.worm.level = newLv;
               this.state.lobbyBonusPreview = Math.max(0, newLv - this.state.stage.startLv);
               const vis = levelToVisuals(newLv, this.state.stage.bossLevel);
@@ -1042,8 +1055,7 @@
       const world = stage.world;
       document.body.style.background = world.groundColor;
 
-      const upBoost = 1 + ((this.progress.upgrades.startLevel || 1) - 1) * 0.28;
-      const startLv = Math.round(stage.startLv * upBoost);
+      const startLv = this.calcStartLevel(stage);
       const vis = levelToVisuals(startLv, stage.bossLevel);
       const initTrail = [];
       for (let i = 0; i <= 420; i++) initTrail.push({ x: -i * 0.11, z: Math.sin(i * 0.16) * 0.35 });
@@ -1101,7 +1113,7 @@
         boss,
         worldZoom: 1.0,
         milestoneStep: 0,
-        nextMilestoneLv: Math.round(startLv * 1.9),
+        nextMilestoneLv: Math.max(Math.round(stage.bossLevel * 0.16), Math.round(startLv * 1.9)),
         milestoneBanner: null,
         lobbyBonusPreview: Math.max(0, startLv - stage.startLv),
         worm: {
@@ -1139,6 +1151,9 @@
         speedPadTimer: 0,
         invincibleTimer: 0,
         blinkInvincible: false,
+        tailBiteCd: 0,
+        tailFleeTimer: 0,
+        bodyBounceCd: 0,
         kills: 0,
         pace: 1,
         slowTimer: 0,
@@ -1220,8 +1235,8 @@
       document.getElementById('start-boosters').classList.add('hidden');
 
       if (d.startLvBonus > 0 || d.startSpeedSec > 0 || d.startMagnetSec > 0) {
-        if (d.startLvBonus > 0) {
-          const lvBonus = Math.max(5, Math.round(st.stage.bossLevel * d.startLvBonus));
+        if (d.startLvBonus > 0 && st.stage.startLv > 1) {
+          const lvBonus = Math.max(3, Math.round(st.stage.bossLevel * d.startLvBonus));
           this.addPlayerLevel(lvBonus, true);
         }
         st.speedBoostTimer = d.startSpeedSec;
@@ -1304,7 +1319,7 @@
       } else {
         pt = this.pointAhead(minD, maxD);
       }
-      const base = st.stage.bossLevel * GROWTH.pellet;
+      const base = Math.max(1, Math.round(st.stage.bossLevel * GROWTH.pellet));
       const r = Math.random();
       f.x = pt.x;
       f.z = pt.z;
@@ -1351,12 +1366,17 @@
       const d = st.diff || this.getDiff();
       const p = st.worm.level;
       const r = Math.random();
-      let mult;
-      if (r < d.preyShare) mult = 0.25 + Math.random() * 0.62;
-      else if (r < d.preyShare + (1 - d.preyShare) * 0.68) mult = 1.15 + Math.random() * 0.55;
-      else mult = 1.75 + Math.random() * 1.05;
+      if (r < d.preyShare) {
+        const lo = Math.max(1, Math.floor(p * 0.25));
+        const hi = Math.max(1, Math.min(p - 1, Math.round(p * 0.85)));
+        return lo >= hi ? hi : lo + Math.floor(Math.random() * (hi - lo + 1));
+      }
+      const mult = r < d.preyShare + (1 - d.preyShare) * 0.68
+        ? 1.15 + Math.random() * 0.55
+        : 1.75 + Math.random() * 1.05;
+      const minBig = p < 5 ? p + 1 + Math.floor(Math.random() * 3) : p + 1;
       const cap = Math.round(st.stage.bossLevel * (d.rivalCapMult || 0.95));
-      return Math.max(2, Math.min(cap, Math.round(p * mult)));
+      return Math.min(cap, Math.max(minBig, Math.round(p * mult)));
     }
 
     createRival(index) {
@@ -1383,8 +1403,9 @@
       const near = index < 15 + (diff.extraRivals || 0);
       const a = (index / Math.max(15, 15 + (diff.extraRivals || 0))) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
       const preySlots = diff.preyShare >= 0.7 ? 4 : (diff.preyShare >= 0.5 ? 2 : 1);
+      const preyMax = Math.max(1, Math.min(st.worm.level - 1, Math.round(st.worm.level * 0.76)));
       const level = near && index % 5 < preySlots
-        ? Math.max(2, Math.round(st.worm.level * (0.28 + Math.random() * 0.48)))
+        ? Math.max(1, Math.min(preyMax, Math.round(st.worm.level * (0.28 + Math.random() * 0.48))))
         : this.rollRivalLevel();
       const d = near
         ? (level > st.worm.level ? 44 + Math.random() * 22 : 20 + (index % 5) * 11 + Math.random() * 6)
@@ -1396,7 +1417,7 @@
     placeRival(rv, x, z, angle, level) {
       const vis = levelToVisuals(level, this.state.stage.bossLevel);
       Object.assign(rv, {
-        alive: true, isLeader: false, respawnTimer: 0, biteTimer: 0, frozenTimer: 0,
+        alive: true, isLeader: false, respawnTimer: 0, biteTimer: 0, biteCd: 0, biteSlowTimer: 0, frozenTimer: 0,
         lungeTimer: 0, lungeCd: 1.2 + Math.random() * 2.0,
         x, z, angle, targetAngle: angle, aiTimer: Math.random() * 0.3, level,
         segCount: vis.segCount, bodyScale: vis.bodyScale,
@@ -1543,11 +1564,13 @@
       const w = st.worm;
       const boss = st.stage.bossLevel;
       const gMul = st.diff && !st.bossPhase ? st.diff.growthMult : 1;
-      let v = amount * gMul;
-      if (!st.bossPhase && w.level > boss) v *= Math.pow(boss / w.level, 4.5);
+      const highSoft = !st.bossPhase && w.level > boss
+        ? Math.max(0.28, 1 / (1 + ((w.level - boss) / Math.max(40, boss)) * 1.4))
+        : 1;
+      let v = amount * gMul * highSoft;
       st.gainAcc += v;
       let gain = Math.floor(st.gainAcc);
-      if (minGain > 0 && gain < minGain && w.level <= boss) {
+      if (minGain > 0 && gain < minGain) {
         gain = minGain;
         st.gainAcc = 0;
       } else {
@@ -1597,6 +1620,150 @@
       w.squashV += squash;
     }
 
+    biteRivalBody(victim, hitIdx, killer, isPlayerBite) {
+      const st = this.state;
+      const w = st.worm;
+      if (!victim.alive || victim.biteCd > 0) return;
+      if (hitIdx <= 0 || victim.level <= 2 || victim.segCount <= 4) {
+        this.devourEnemy(victim, killer, isPlayerBite);
+        return;
+      }
+
+      victim.biteCd = 0.095;
+      const seg = victim.segments[hitIdx] || { x: victim.x, z: victim.z };
+      const tailRatio = Math.max(0.16, Math.min(0.36, (victim.segments.length - hitIdx) / Math.max(4, victim.segments.length) * 0.5));
+      const taken = Math.max(1, Math.min(victim.level - 1, Math.round(victim.level * tailRatio)));
+      const xpBase = Math.min(taken, Math.max(2, Math.round(st.stage.bossLevel * 0.14)));
+      victim.level = Math.max(1, victim.level - taken);
+      const vis = levelToVisuals(victim.level, st.stage.bossLevel);
+      victim.segCount = Math.max(3, Math.min(victim.segCount - 2, vis.segCount));
+      victim.bodyScale = vis.bodyScale;
+      if (victim.segments.length > victim.segCount) victim.segments.length = victim.segCount;
+
+      const color = victim.splatterColor || vividPaint(victim.colors);
+      const nearPlayer = Math.hypot(seg.x - w.x, seg.z - w.z) < this.viewRadius() + 24;
+      const swirlKind = SWIRL_KINDS[victim.id % SWIRL_KINDS.length];
+      if (nearPlayer) {
+        this.spawnSplatter(seg.x, seg.z, color, victim.bodyScale * 0.85);
+        for (let k = 0; k < 2; k++) {
+          this.dropOrb(
+            seg.x + (Math.random() - 0.5) * 1.1,
+            seg.z + (Math.random() - 0.5) * 1.1,
+            swirlKind,
+            Math.max(1, xpBase * 0.12),
+            false
+          );
+        }
+      }
+
+      if (!isPlayerBite) {
+        if (killer) {
+          killer.biteTimer = 0.28;
+          this.growRival(killer, Math.max(1, taken * 0.35));
+        }
+        if (nearPlayer) this.spawnDebris(seg.x, seg.z, victim.colors, 4, 0.55);
+        return;
+      }
+
+      const gain = Math.max(1, Math.round(xpBase * 0.26));
+      st.earnedCoins += Math.max(2, Math.min(18, Math.round(taken * 0.05) + 2));
+      this.addPlayerLevel(gain, true, 1);
+      this.snapShut(0.035, 0.38, 4.2);
+      w.lvPop = 0.55;
+      w.eatGlowTimer = 0.4;
+      w.gulpWaves.push({ pos: -0.3, power: 0.62 });
+      if (w.gulpWaves.length > 6) w.gulpWaves.shift();
+      this.addTrauma(0.1);
+      this.haptic(14);
+      this.addShockwave(seg.x, seg.z, 8, 44, color, 4, 0.2);
+      this.spawnDebris(seg.x, seg.z, [...victim.colors, '#FFFFFF'], 6, 0.68);
+      this.spawnBurstAtWorld(seg.x, seg.z, color, 6, 'drop', 0.9);
+      this.sound.playBite(0.42);
+    }
+
+    bitePlayerTail(attacker, hitIdx) {
+      const st = this.state;
+      const w = st.worm;
+      if (st.mode !== 'playing' || st.invincibleTimer > 0) return;
+      if (st.shieldTimer > 0) {
+        this.takeHit(attacker);
+        return;
+      }
+      if (hitIdx <= 0 || w.level <= 2) {
+        this.takeHit(attacker);
+        return;
+      }
+      if (st.tailBiteCd > 0) return;
+
+      st.tailBiteCd = 0.72;
+      st.tailFleeTimer = 0.72;
+      st.stats.hits++;
+      st.stats.tailBites = (st.stats.tailBites || 0) + 1;
+      const seg = w.segments[hitIdx] || { x: w.x, z: w.z };
+      const frac = hitIdx <= 3 ? 0.16 : 0.10;
+      const loss = Math.max(1, Math.round(w.level * frac));
+      const nextLv = Math.max(1, w.level - loss);
+      this.setPlayerLevel(nextLv);
+      if (w.segments.length > w.segmentCount) w.segments.length = w.segmentCount;
+
+      if (attacker) {
+        attacker.biteTimer = 0.45;
+        attacker.biteSlowTimer = 0.85;
+        attacker.lungeTimer = 0;
+        if (attacker !== st.boss) this.growRival(attacker, Math.max(1, loss * 0.35));
+      }
+
+      const skin = this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0];
+      const paint = w.paint || skin.splatterColor || vividPaint(skin.colors);
+      this.spawnSplatter(seg.x, seg.z, paint, w.bodyScale * 1.15);
+      for (let k = 0; k < 3; k++) {
+        this.dropOrb(
+          seg.x + (Math.random() - 0.5) * 1.2,
+          seg.z + (Math.random() - 0.5) * 1.2,
+          SWIRL_KINDS[k % SWIRL_KINDS.length],
+          Math.max(1, loss * 0.22),
+          k === 0
+        );
+      }
+      this.spawnDebris(seg.x, seg.z, [...skin.colors, '#FFFFFF'], 10, 0.85);
+      this.addShockwave(seg.x, seg.z, 10, 88, '#FF3B5C', 7, 0.3);
+      this.addFloatingWordAtWorld(seg.x, seg.z, `-${loss.toLocaleString()}`, '#FF4D6D', 22);
+      st.hurtFlash = 0.38;
+      this.addTrauma(0.45);
+      this.haptic(45);
+      this.sound.playHurt();
+
+      if (nextLv <= 1 && loss >= 2) {
+        this.handlePlayerDeath(attacker);
+      }
+    }
+
+    bounceFromBody(entity, seg, pushDist) {
+      const dx = entity.x - seg.x;
+      const dz = entity.z - seg.z;
+      const d = Math.hypot(dx, dz) || 0.001;
+      const nx = dx / d;
+      const nz = dz / d;
+      const step = Math.max(0.35, pushDist - d + 0.35);
+      entity.x += nx * step;
+      entity.z += nz * step;
+      const away = Math.atan2(nz, nx);
+      if (entity === this.state.worm) {
+        if (this.state.bodyBounceCd <= 0) {
+          this.state.bodyBounceCd = 0.22;
+          this.state.knockTimer = 0.12;
+          this.state.knockX = nx * 13;
+          this.state.knockZ = nz * 13;
+          this.addTrauma(0.12);
+          this.haptic(16);
+          this.sound.playClick();
+        }
+      } else {
+        entity.angle = away;
+        entity.targetAngle = away;
+      }
+    }
+
     devourEnemy(victim, killer, isPlayerKill) {
       const st = this.state;
       const w = st.worm;
@@ -1612,7 +1779,7 @@
         if (mid) this.spawnSplatter(mid.x, mid.z, color, victim.bodyScale * 0.95);
       }
 
-      const worth = isPlayerKill ? Math.min(victim.level, w.level * 1.4) : victim.level;
+      const worth = isPlayerKill ? Math.min(victim.level, st.stage.bossLevel * 0.65) : victim.level;
       const swirlKind = SWIRL_KINDS[victim.id % SWIRL_KINDS.length];
       const victimBody = [{ x: victim.x, z: victim.z }, ...victim.segments.map((p) => ({ x: p.x, z: p.z }))];
       const orbCount = Math.min(12, Math.max(4, Math.ceil(victim.segCount * 0.35)));
@@ -1623,7 +1790,7 @@
             seg.x + (Math.random() - 0.5) * 0.7,
             seg.z + (Math.random() - 0.5) * 0.7,
             swirlKind,
-            (worth * GROWTH.orbShare) / orbCount,
+            Math.max(1, (worth * GROWTH.orbShare) / orbCount),
             k % 3 === 0
           );
         }
@@ -2372,7 +2539,7 @@
       this.updateFx(st.mode === 'playing' ? Math.max(dt, realDt * 0.75) : dt, realDt);
       if (st.mode !== 'playing') return;
 
-      for (const key of ['invincibleTimer', 'shieldTimer', 'magnetBoostTimer', 'speedBoostTimer', 'speedPadTimer']) {
+      for (const key of ['invincibleTimer', 'shieldTimer', 'magnetBoostTimer', 'speedBoostTimer', 'speedPadTimer', 'tailBiteCd', 'tailFleeTimer', 'bodyBounceCd']) {
         if (st[key] > 0) st[key] = Math.max(0, st[key] - dt);
       }
       if (st.bossPhase) {
@@ -2472,6 +2639,7 @@
       const preset = SPEED_PRESETS[this.progress.speedMode] || SPEED_PRESETS.normal;
       let spd = stage.baseSpeed * preset.mult * (1 + ((this.progress.upgrades.speed || 1) - 1) * 0.03);
       if (st.speedBoostTimer > 0) spd *= 1.14;
+      if (st.tailFleeTimer > 0) spd *= 1.2;
       if (st.speedPadTimer > 0) spd *= 1.52;
       w.speedNow += (spd - w.speedNow) * Math.min(1, dt * (spd > w.speedNow ? 14 : 5));
       w.x += Math.cos(w.angle) * w.speedNow * dt;
@@ -2548,7 +2716,7 @@
         if (d > eatR + (f.mega ? 0.55 : 0)) continue;
         st.foods.splice(i, 1);
         const isSwirl = f.kind.startsWith('swirl');
-        this.addPlayerLevel(f.value, isSwirl);
+        this.addPlayerLevel(f.value, isSwirl, 1);
         st.eatStreak = (st.eatStreak || 0) + 1;
         this.sound.playEat(st.eatStreak);
         if (isSwirl) {
@@ -2572,6 +2740,7 @@
       const diffCfg = st.diff || this.getDiff();
       const pd = Math.hypot(w.x - b.x, w.z - b.z);
       if (b.biteTimer > 0) b.biteTimer = Math.max(0, b.biteTimer - dt);
+      if (b.biteSlowTimer > 0) b.biteSlowTimer = Math.max(0, b.biteSlowTimer - dt);
       const bossHunting = w.level < b.level && diffCfg.bossChaseDist > 0 && pd < diffCfg.bossChaseDist && st.invincibleTimer <= 0;
       if (bossHunting) {
         const lead = Math.min(0.4, pd / Math.max(10, b.speed * 1.6));
@@ -2588,7 +2757,7 @@
           else b.targetAngle = b.angle + (Math.random() - 0.5) * 0.9;
         }
       }
-      const catchUp = pd > 175 ? 2.4 : (bossHunting ? 1.12 : 1);
+      const catchUp = (pd > 175 ? 2.4 : (bossHunting ? 1.12 : 1)) * (b.biteSlowTimer > 0 ? 0.58 : 1);
       const bossTurn = bossHunting ? (diffCfg.turnRate ? diffCfg.turnRate * 0.52 : 2.8) : 1.8;
       b.angle += Math.max(-bossTurn * dt, Math.min(bossTurn * dt, wrapAngleDiff(b.targetAngle, b.angle)));
       b.x += Math.cos(b.angle) * b.speed * catchUp * dt;
@@ -2599,14 +2768,23 @@
       if (pd < this.activeRadius() + 20) sampleTrailSegments(b.trail, b.segCount, 0.54 * b.bodyScale, b.segments);
 
       const sum = w.bodyScale + b.bodyScale;
-      const hitSegs = (st.diff && st.diff.bodyHitSegs) || 4;
-      const touchBoss = pd < 0.86 * sum || touches(w, b.segments, 0.5 * sum) || touches(b, w.segments.slice(0, hitSegs), 0.46 * sum);
-      if (touchBoss) {
-        if (w.level >= b.level) {
-          this.enterBossPhase();
-          return true;
+      const headTouch = pd < 0.86 * sum;
+      if (w.level < b.level) {
+        if (headTouch) {
+          this.takeHit(b);
+          return false;
         }
-        this.takeHit(b);
+        const tailHit = findTouchIndex(b, w.segments, 0.48 * sum);
+        if (tailHit >= 0) {
+          this.bitePlayerTail(b, tailHit);
+          return false;
+        }
+        const bossBodyIdx = findTouchIndex(w, b.segments, 0.52 * sum);
+        if (bossBodyIdx >= 0) {
+          this.bounceFromBody(w, b.segments[bossBodyIdx], 0.56 * sum);
+        }
+      } else if (headTouch) {
+        this.bounceFromBody(w, b, 0.92 * sum);
       }
       return false;
     }
@@ -2639,6 +2817,8 @@
         }
         active.push(rv);
         if (rv.biteTimer > 0) rv.biteTimer = Math.max(0, rv.biteTimer - dt);
+        if (rv.biteCd > 0) rv.biteCd = Math.max(0, rv.biteCd - dt);
+        if (rv.biteSlowTimer > 0) rv.biteSlowTimer = Math.max(0, rv.biteSlowTimer - dt);
         if (rv.frozenTimer > 0) rv.frozenTimer = Math.max(0, rv.frozenTimer - dt);
         rv.pd = pd;
       }
@@ -2655,14 +2835,19 @@
         for (let j = i + 1; j < active.length; j++) {
           const b = active[j];
           if (!b.alive || a.level === b.level) continue;
-          if (Math.abs(a.x - b.x) > 24 || Math.abs(a.z - b.z) > 24) continue;
-          const reach = 0.56 * (a.bodyScale + b.bodyScale);
-          const touch = Math.hypot(a.x - b.x, a.z - b.z) < reach * 1.4 || touches(a, b.segments, reach) || touches(b, a.segments, reach);
-          if (!touch) continue;
-          if (a.level > b.level) this.devourEnemy(b, a, false);
-          else {
-            this.devourEnemy(a, b, false);
-            break;
+          if (Math.abs(a.x - b.x) > 26 || Math.abs(a.z - b.z) > 26) continue;
+          const sum = a.bodyScale + b.bodyScale;
+          const big = a.level > b.level ? a : b;
+          const small = a.level > b.level ? b : a;
+          if (Math.hypot(big.x - small.x, big.z - small.z) < 0.82 * sum) {
+            this.devourEnemy(small, big, false);
+            if (!a.alive) break;
+            continue;
+          }
+          const bodyIdx = findTouchIndex(big, small.segments, 0.56 * sum);
+          if (bodyIdx >= 0) {
+            this.biteRivalBody(small, bodyIdx, big, false);
+            if (!a.alive) break;
           }
         }
       }
@@ -2670,16 +2855,32 @@
       for (const rv of active) {
         if (!rv.alive || Math.abs(w.x - rv.x) > 50 || Math.abs(w.z - rv.z) > 50) continue;
         const sum = w.bodyScale + rv.bodyScale;
-        const headTouch = Math.hypot(w.x - rv.x, w.z - rv.z) < 0.85 * sum;
+        const headTouch = Math.hypot(w.x - rv.x, w.z - rv.z) < 0.88 * sum;
         if (this.canEat(rv)) {
-          if (headTouch || touches(w, rv.segments, 0.6 * sum) || touches(rv, w.segments, 0.56 * sum)) {
+          if (headTouch) {
             this.devourEnemy(rv, null, true);
+          } else {
+            const bodyIdx = findTouchIndex(w, rv.segments, 0.62 * sum);
+            if (bodyIdx >= 0) {
+              this.biteRivalBody(rv, bodyIdx, null, true);
+            } else {
+              const bumpIdx = findTouchIndex(rv, w.segments, 0.52 * sum);
+              if (bumpIdx >= 0) this.bounceFromBody(rv, w.segments[bumpIdx], 0.56 * sum);
+            }
           }
         } else if (rv.level > w.level) {
-          const hitSegs = (st.diff && st.diff.bodyHitSegs) || 4;
-          if (headTouch || touches(w, rv.segments, 0.5 * sum) || touches(rv, w.segments.slice(0, hitSegs), 0.46 * sum)) {
+          if (headTouch) {
             this.takeHit(rv);
             if (st.mode !== 'playing') break;
+          } else {
+            const tailHit = findTouchIndex(rv, w.segments, 0.52 * sum);
+            if (tailHit >= 0) {
+              this.bitePlayerTail(rv, tailHit);
+              if (st.mode !== 'playing') break;
+            } else {
+              const bigBodyIdx = findTouchIndex(w, rv.segments, 0.52 * sum);
+              if (bigBodyIdx >= 0) this.bounceFromBody(w, rv.segments[bigBodyIdx], 0.56 * sum);
+            }
           }
         }
       }
@@ -2725,6 +2926,7 @@
 
       if (Math.hypot(rv.x, rv.z) > stage.radius - 12) rv.targetAngle = Math.atan2(-rv.z, -rv.x);
 
+      if (rv.biteSlowTimer > 0) speedMul *= 0.56;
       const diff = wrapAngleDiff(rv.targetAngle, rv.angle);
       rv.angle += Math.max(-turn * dt, Math.min(turn * dt, diff)) * (rv.frozenTimer > 0 ? 0.2 : 1);
       rv.x += Math.cos(rv.angle) * rv.speed * speedMul * dt;

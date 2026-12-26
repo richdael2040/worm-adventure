@@ -709,9 +709,15 @@
     const t = Math.min(1, i / 49);
     const more = Math.max(0, (i - 49) / 50);
     const bossLevel = BOSS_LEVEL_CURVE[i];
-    const startLv = Math.max(15, Math.round(bossLevel * (0.095 + t * 0.045)));
+    const rawStart = Math.round(bossLevel * (0.095 + t * 0.045));
+    const startLv = id === 1 ? 1
+      : id === 2 ? 8
+      : id === 3 ? 22
+      : id === 4 ? 45
+      : id === 5 ? 75
+      : Math.max(15, rawStart);
     const radius = Math.round((272 + t * 152 + more * 76) * 3);
-    const huntSeconds = Math.round(65 + t * 35);
+    const huntSeconds = id === 1 ? 70 : Math.round(65 + t * 35);
     const coinReward = Math.round(220 + i * 95 + (subIdx === 5 ? 180 : 0));
     const baseSpeed = Number((11.4 + t * 2.2).toFixed(2));
     const rivalCount = Math.round(40 + t * 24 + more * 8);
