@@ -67,6 +67,12 @@
         <div class="milestone-track" id="milestone-track"></div>
       </button>
 
+      <div class="lobby-diff-bar" role="group" aria-label="난이도 선택">
+        <button type="button" class="diff-chip diff-easy" data-diff="easy">😊 쉬움</button>
+        <button type="button" class="diff-chip diff-normal active" data-diff="normal">🔥 보통</button>
+        <button type="button" class="diff-chip diff-hard" data-diff="hard">💀 어려움</button>
+      </div>
+
       <div class="lobby-side-left">
         <button id="btn-open-wardrobe" type="button" class="side-fab pink">
           <svg class="ic fab-ico" aria-hidden="true"><use href="#i-snake"/></svg>
@@ -85,7 +91,7 @@
         </button>
         <button id="btn-side-speed" type="button" class="side-fab mint">
           <span class="fab-ico" id="lobby-speed-ico">🐰</span>
-          <span class="fab-lbl" id="lobby-speed-lbl">보통</span>
+          <span class="fab-lbl" id="lobby-speed-lbl">표준</span>
         </button>
       </div>
 
@@ -150,10 +156,16 @@
 
       <div class="speed-bar">
         <div class="speed-group">
+          <span class="speed-label">난이도:</span>
+          <button type="button" class="btn btn-soft" data-diff="easy">😊 쉬움</button>
+          <button type="button" class="btn btn-soft" data-diff="normal">🔥 보통</button>
+          <button type="button" class="btn btn-soft" data-diff="hard">💀 어려움</button>
+        </div>
+        <div class="speed-group">
           <span class="speed-label">속도:</span>
-          <button type="button" class="btn btn-soft" data-speed="slow">🐢 천천히</button>
-          <button type="button" class="btn btn-soft" data-speed="normal">🐰 보통</button>
-          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠르게</button>
+          <button type="button" class="btn btn-soft" data-speed="slow">🐢 느림</button>
+          <button type="button" class="btn btn-soft" data-speed="normal">🐰 표준</button>
+          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠름</button>
         </div>
         <div class="speed-group">
           <button id="btn-unlock-all" type="button" class="btn btn-soft">🔑 모두 열기</button>
@@ -261,9 +273,14 @@
 
       <div class="sheet-section">
         <div class="sheet-row">
-          <button type="button" class="btn btn-soft" data-speed="slow">🐢 천천히</button>
-          <button type="button" class="btn btn-soft" data-speed="normal">🐰 보통</button>
-          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠르게</button>
+          <button type="button" class="btn btn-soft" data-diff="easy">😊 쉬움</button>
+          <button type="button" class="btn btn-soft" data-diff="normal">🔥 보통</button>
+          <button type="button" class="btn btn-soft" data-diff="hard">💀 어려움</button>
+        </div>
+        <div class="sheet-row">
+          <button type="button" class="btn btn-soft" data-speed="slow">🐢 느림</button>
+          <button type="button" class="btn btn-soft" data-speed="normal">🐰 표준</button>
+          <button type="button" class="btn btn-soft" data-speed="fast">🐆 빠름</button>
         </div>
         <div class="sheet-row">
           <button id="btn-sheet-cam" type="button" class="btn btn-soft">📷 기본 시점 (위에서 보기)</button>
