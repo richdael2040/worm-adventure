@@ -13,7 +13,7 @@
     easy: {
       icon: '😊', label: '쉬움',
       bossMult: 1.00, preyShare: 0.72, rivalSpeed: 1.00, turnRate: 4.2,
-      chaseDist: 12, chaseSpeed: 0.94, leadSec: 0,
+      chaseDist: 11, chaseSpeed: 0.94, leadSec: 0, maxPlayerChasers: 1,
       lungeDist: 0, lungeSpeed: 1.00, lungeSec: 0, lungeCd: 5.0,
       fleeSpeed: 1.05, bossChaseDist: 0, bossSpeed: 0.62, bossDist: 145,
       extraRivals: 0, rivalCapMult: 0.95, matchPlayerSpeed: 0,
@@ -24,9 +24,9 @@
     normal: {
       icon: '🔥', label: '보통',
       bossMult: 1.25, preyShare: 0.56, rivalSpeed: 1.02, turnRate: 5.4,
-      chaseDist: 22, chaseSpeed: 0.96, leadSec: 0.28,
-      lungeDist: 12, lungeSpeed: 1.14, lungeSec: 0.60, lungeCd: 4.5,
-      fleeSpeed: 1.10, bossChaseDist: 32, bossSpeed: 0.80, bossDist: 112,
+      chaseDist: 18, chaseSpeed: 0.96, leadSec: 0.26, maxPlayerChasers: 2,
+      lungeDist: 11, lungeSpeed: 1.14, lungeSec: 0.55, lungeCd: 4.6,
+      fleeSpeed: 1.10, bossChaseDist: 28, bossSpeed: 0.80, bossDist: 112,
       extraRivals: 5, rivalCapMult: 1.05, matchPlayerSpeed: 0.02,
       growthMult: 0.88, startLvBonus: 0.02, startSpeedSec: 5, startMagnetSec: 6,
       pickupCount: 2, shieldShare: 0.40, shieldSec: 7, spawnGrace: 1.6, bodyHitSegs: 8,
@@ -35,9 +35,9 @@
     hard: {
       icon: '💀', label: '어려움',
       bossMult: 1.50, preyShare: 0.46, rivalSpeed: 1.06, turnRate: 6.4,
-      chaseDist: 28, chaseSpeed: 0.99, leadSec: 0.40,
-      lungeDist: 14, lungeSpeed: 1.18, lungeSec: 0.70, lungeCd: 3.4,
-      fleeSpeed: 1.15, bossChaseDist: 44, bossSpeed: 0.90, bossDist: 94,
+      chaseDist: 22, chaseSpeed: 0.99, leadSec: 0.38, maxPlayerChasers: 3,
+      lungeDist: 13, lungeSpeed: 1.18, lungeSec: 0.65, lungeCd: 3.5,
+      fleeSpeed: 1.15, bossChaseDist: 38, bossSpeed: 0.90, bossDist: 94,
       extraRivals: 10, rivalCapMult: 1.20, matchPlayerSpeed: 0.025,
       growthMult: 0.78, startLvBonus: 0, startSpeedSec: 0, startMagnetSec: 0,
       pickupCount: 1, shieldShare: 0.30, shieldSec: 5, spawnGrace: 1.4, bodyHitSegs: 14,
@@ -1464,7 +1464,7 @@
       while (near < target && spare.length > 0) {
         const rv = spare.splice(Math.floor(Math.random() * spare.length), 1)[0];
         const pt = this.pointAhead(ringMin, ringMax, 2.6);
-        const face = Math.atan2(w.z - pt.z, w.x - pt.x) + (Math.random() - 0.5) * 1.6;
+        const face = Math.atan2(w.z - pt.z, w.x - pt.x) + (Math.random() - 0.5) * 2.8;
         this.placeRival(rv, pt.x, pt.z, face, this.rollRivalLevel());
         near++;
       }
@@ -1663,7 +1663,7 @@
       if (!isPlayerBite) {
         if (killer) {
           killer.biteTimer = 0.28;
-          this.growRival(killer, Math.max(1, taken * 0.35));
+          if (killer !== st.boss) this.growRival(killer, Math.max(1, taken * 0.35));
         }
         if (nearPlayer) this.spawnDebris(seg.x, seg.z, victim.colors, 4, 0.55);
         return;
@@ -1803,7 +1803,7 @@
       if (!isPlayerKill) {
         if (killer) {
           killer.biteTimer = 0.42;
-          this.growRival(killer, victim.level * 0.22);
+          if (killer !== st.boss) this.growRival(killer, victim.level * 0.22);
         }
         if (nearPlayer) this.spawnDebris(victim.x, victim.z, victim.colors, 7, 0.7);
         return;
@@ -2745,24 +2745,42 @@
       const pd = Math.hypot(w.x - b.x, w.z - b.z);
       if (b.biteTimer > 0) b.biteTimer = Math.max(0, b.biteTimer - dt);
       if (b.biteSlowTimer > 0) b.biteSlowTimer = Math.max(0, b.biteSlowTimer - dt);
-      const bossHunting = w.level < b.level && diffCfg.bossChaseDist > 0 && pd < diffCfg.bossChaseDist && st.invincibleTimer <= 0;
+
+      let bossTarget = null;
+      let bossTargetDist = diffCfg.bossChaseDist || 0;
+      if (bossTargetDist > 0) {
+        if (w.level < b.level && st.invincibleTimer <= 0 && pd < bossTargetDist) {
+          bossTarget = w;
+          bossTargetDist = pd;
+        }
+        for (const rv of st.rivals) {
+          if (!rv.alive || rv.far || rv.level >= b.level) continue;
+          const rd = Math.hypot(rv.x - b.x, rv.z - b.z);
+          if (rd < bossTargetDist * 0.92) {
+            bossTarget = rv;
+            bossTargetDist = rd;
+          }
+        }
+      }
+      const bossHunting = Boolean(bossTarget);
       if (bossHunting) {
-        const lead = Math.min(0.4, pd / Math.max(10, b.speed * 1.6));
-        const tx = w.x + Math.cos(w.angle) * w.speedNow * lead;
-        const tz = w.z + Math.sin(w.angle) * w.speedNow * lead;
+        const tgtSpd = bossTarget === w ? w.speedNow : bossTarget.speed;
+        const lead = Math.min(0.35, bossTargetDist / Math.max(10, b.speed * 1.6));
+        const tx = bossTarget.x + Math.cos(bossTarget.angle) * tgtSpd * lead;
+        const tz = bossTarget.z + Math.sin(bossTarget.angle) * tgtSpd * lead;
         b.targetAngle = Math.atan2(tz - b.z, tx - b.x);
-        if (pd < 18) b.biteTimer = Math.max(b.biteTimer, 0.25);
+        if (bossTargetDist < 18) b.biteTimer = Math.max(b.biteTimer, 0.25);
       } else {
         b.aiTimer -= dt;
         if (b.aiTimer <= 0) {
           b.aiTimer = 0.6;
-          if (pd > 135) b.targetAngle = Math.atan2(w.z - b.z, w.x - b.x) + (Math.random() - 0.5) * 0.5;
+          if (pd > 135) b.targetAngle = Math.atan2(w.z - b.z, w.x - b.x) + (Math.random() - 0.5) * 1.1;
           else if (Math.hypot(b.x, b.z) > st.stage.radius - 20) b.targetAngle = Math.atan2(-b.z, -b.x);
           else b.targetAngle = b.angle + (Math.random() - 0.5) * 0.9;
         }
       }
-      const catchUp = (pd > 175 ? 2.4 : (bossHunting ? 1.12 : 1)) * (b.biteSlowTimer > 0 ? 0.58 : 1);
-      const bossTurn = bossHunting ? (diffCfg.turnRate ? diffCfg.turnRate * 0.52 : 2.8) : 1.8;
+      const catchUp = (pd > 175 ? 2.4 : (bossHunting ? 1.08 : 1)) * (b.biteSlowTimer > 0 ? 0.58 : 1);
+      const bossTurn = bossHunting ? (diffCfg.turnRate ? diffCfg.turnRate * 0.48 : 2.6) : 1.8;
       b.angle += Math.max(-bossTurn * dt, Math.min(bossTurn * dt, wrapAngleDiff(b.targetAngle, b.angle)));
       b.x += Math.cos(b.angle) * b.speed * catchUp * dt;
       b.z += Math.sin(b.angle) * b.speed * catchUp * dt;
@@ -2770,6 +2788,18 @@
       if (!bp || Math.hypot(b.x - bp.x, b.z - bp.z) >= 0.2) b.trail.unshift({ x: b.x, z: b.z });
       if (b.trail.length > 240) b.trail.length = 240;
       if (pd < this.activeRadius() + 20) sampleTrailSegments(b.trail, b.segCount, 0.54 * b.bodyScale, b.segments);
+
+      for (const rv of st.rivals) {
+        if (!rv.alive || rv.far || rv.level >= b.level) continue;
+        if (Math.abs(rv.x - b.x) > 28 || Math.abs(rv.z - b.z) > 28) continue;
+        const rsum = b.bodyScale + rv.bodyScale;
+        if (Math.hypot(rv.x - b.x, rv.z - b.z) < 0.82 * rsum) {
+          this.devourEnemy(rv, b, false);
+        } else {
+          const bIdx = findTouchIndex(b, rv.segments, 0.54 * rsum);
+          if (bIdx >= 0) this.biteRivalBody(rv, bIdx, b, false);
+        }
+      }
 
       const sum = w.bodyScale + b.bodyScale;
       const headTouch = pd < 0.86 * sum;
@@ -2827,9 +2857,12 @@
         rv.pd = pd;
       }
 
+      const diffCfg = st.diff || this.getDiff();
+      active.sort((a, b) => a.pd - b.pd);
+      const chaserBudget = { left: diffCfg.maxPlayerChasers || 1 };
       for (const rv of active) {
         const edible = this.canEat(rv);
-        this.moveRival(rv, dt, edible, active);
+        this.moveRival(rv, dt, edible, active, chaserBudget);
         this.rivalEatFood(rv);
       }
 
@@ -2890,14 +2923,14 @@
       }
     }
 
-    moveRival(rv, dt, edible, active) {
+    moveRival(rv, dt, edible, active, chaserBudget) {
       const st = this.state;
       const w = st.worm;
       const stage = st.stage;
-      const toPlayer = Math.atan2(w.z - rv.z, w.x - rv.x);
       let speedMul = 1;
       const diffCfg = st.diff || this.getDiff();
       const turn = diffCfg.turnRate || 4.2;
+      rv.targetIsPlayer = false;
 
       if (rv.lungeTimer > 0) rv.lungeTimer = Math.max(0, rv.lungeTimer - dt);
       if (rv.lungeCd > 0) rv.lungeCd = Math.max(0, rv.lungeCd - dt);
@@ -2905,26 +2938,80 @@
       if (rv.frozenTimer > 0) {
         speedMul = 0.15;
         rv.lungeTimer = 0;
-      } else if (edible && rv.pd < 15) {
-        speedMul = diffCfg.fleeSpeed || 1.05;
-        rv.targetAngle = toPlayer + Math.PI + Math.sin(st.elapsedPlayTime * 5 + rv.id) * 0.45;
-      } else if (!edible && rv.level > w.level && rv.pd < diffCfg.chaseDist && st.invincibleTimer <= 0) {
-        const lead = diffCfg.leadSec ? Math.min(diffCfg.leadSec, rv.pd / Math.max(8, rv.speed * 1.4)) : 0;
-        const tx = w.x + Math.cos(w.angle) * w.speedNow * lead;
-        const tz = w.z + Math.sin(w.angle) * w.speedNow * lead;
-        rv.targetAngle = Math.atan2(tz - rv.z, tx - rv.x);
-        if (diffCfg.lungeDist > 0 && rv.pd < diffCfg.lungeDist && rv.lungeCd <= 0 && Math.abs(wrapAngleDiff(rv.targetAngle, rv.angle)) < 0.85) {
-          rv.lungeTimer = diffCfg.lungeSec || 0.75;
-          rv.lungeCd = diffCfg.lungeCd || 4.0;
-          rv.biteTimer = Math.max(rv.biteTimer, rv.lungeTimer + 0.18);
-        }
-        rv.mode = rv.lungeTimer > 0 ? 'lunge' : 'roam';
-        speedMul = rv.lungeTimer > 0 ? (diffCfg.lungeSpeed || 1.15) : diffCfg.chaseSpeed;
-      } else {
         rv.mode = 'roam';
-        if ((rv.aiTimer -= dt) <= 0) {
-          rv.aiTimer = 0.3 + Math.random() * 0.25;
-          this.steerRoaming(rv, active);
+      } else {
+        let threat = null;
+        let threatDist = 14.5;
+        if (edible && rv.pd < threatDist) {
+          threat = w;
+          threatDist = rv.pd;
+        }
+        const b = st.boss;
+        if (b && b.alive && b.level > rv.level) {
+          const bd = Math.hypot(b.x - rv.x, b.z - rv.z);
+          if (bd < Math.min(18, threatDist + 3)) {
+            threat = b;
+            threatDist = bd;
+          }
+        }
+        for (const other of active) {
+          if (!other.alive || other === rv || other.level <= rv.level) continue;
+          const d = Math.hypot(other.x - rv.x, other.z - rv.z);
+          if (d < threatDist) {
+            threat = other;
+            threatDist = d;
+          }
+        }
+
+        if (threat) {
+          rv.mode = 'roam';
+          rv.lungeTimer = 0;
+          speedMul = diffCfg.fleeSpeed || 1.05;
+          const fromThreat = Math.atan2(rv.z - threat.z, rv.x - threat.x);
+          rv.targetAngle = fromThreat + Math.sin(st.elapsedPlayTime * 5 + rv.id) * 0.42;
+        } else {
+          const aiHuntR = Math.max(20, diffCfg.chaseDist + 4);
+          let prey = null;
+          let preyDist = aiHuntR;
+          for (const other of active) {
+            if (!other.alive || other === rv || other.level >= rv.level) continue;
+            const d = Math.hypot(other.x - rv.x, other.z - rv.z);
+            if (d < preyDist) {
+              prey = other;
+              preyDist = d;
+            }
+          }
+
+          const playerHuntR = Math.min(diffCfg.chaseDist, this.viewRadius() * 0.88 + 3);
+          const canChasePlayer = !edible && rv.level > w.level && st.invincibleTimer <= 0
+            && rv.pd < playerHuntR && (!chaserBudget || chaserBudget.left > 0);
+          if (canChasePlayer && (!prey || rv.pd < preyDist * 0.85)) {
+            prey = w;
+            preyDist = rv.pd;
+            if (chaserBudget) chaserBudget.left--;
+            rv.targetIsPlayer = true;
+          }
+
+          if (prey) {
+            const preySpd = prey === w ? w.speedNow : prey.speed;
+            const lead = diffCfg.leadSec ? Math.min(diffCfg.leadSec, preyDist / Math.max(8, rv.speed * 1.4)) : 0;
+            const tx = prey.x + Math.cos(prey.angle) * preySpd * lead;
+            const tz = prey.z + Math.sin(prey.angle) * preySpd * lead;
+            rv.targetAngle = Math.atan2(tz - rv.z, tx - rv.x);
+            if (diffCfg.lungeDist > 0 && preyDist < diffCfg.lungeDist && rv.lungeCd <= 0 && Math.abs(wrapAngleDiff(rv.targetAngle, rv.angle)) < 0.85) {
+              rv.lungeTimer = diffCfg.lungeSec || 0.65;
+              rv.lungeCd = diffCfg.lungeCd || 4.0;
+              rv.biteTimer = Math.max(rv.biteTimer, rv.lungeTimer + 0.18);
+            }
+            rv.mode = rv.lungeTimer > 0 ? 'lunge' : 'roam';
+            speedMul = rv.lungeTimer > 0 ? (diffCfg.lungeSpeed || 1.15) : diffCfg.chaseSpeed;
+          } else {
+            rv.mode = 'roam';
+            if ((rv.aiTimer -= dt) <= 0) {
+              rv.aiTimer = 0.3 + Math.random() * 0.25;
+              this.steerRoaming(rv);
+            }
+          }
         }
       }
 
@@ -2947,26 +3034,15 @@
       sampleTrailSegments(rv.trail, rv.segCount, spacing, rv.segments, rv);
     }
 
-    steerRoaming(rv, active) {
-      for (const other of active) {
-        if (!other.alive || other === rv) continue;
-        const d = Math.hypot(other.x - rv.x, other.z - rv.z);
-        if (d < 12 && other.level > rv.level) {
-          rv.targetAngle = Math.atan2(rv.z - other.z, rv.x - other.x);
-          return;
-        }
-        if (d < 17 && rv.level > other.level) {
-          rv.targetAngle = Math.atan2(other.z - rv.z, other.x - rv.x);
-          return;
-        }
-      }
+    steerRoaming(rv) {
       let best = null;
-      let bestDist = 22;
+      let bestScore = 24;
       for (const f of this.state.foods) {
-        if (Math.abs(f.x - rv.x) > 22 || Math.abs(f.z - rv.z) > 22) continue;
+        if (Math.abs(f.x - rv.x) > 24 || Math.abs(f.z - rv.z) > 24) continue;
         const d = Math.hypot(f.x - rv.x, f.z - rv.z);
-        if (d < bestDist) {
-          bestDist = d;
+        const score = f.kind === 'pellet' ? d : d * 0.55;
+        if (score < bestScore) {
+          bestScore = score;
           best = f;
         }
       }
