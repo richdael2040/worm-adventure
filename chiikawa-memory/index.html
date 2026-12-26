@@ -30,7 +30,7 @@
       <header class="home-top">
         <button id="btn-open-dex" class="dex-pill" type="button" aria-label="치이카와 앨범 열기">
           <span class="dex-icon" aria-hidden="true">🎀</span>
-          <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">36</span></span>
+          <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">108</span></span>
         </button>
         <div class="home-top-right">
           <button id="btn-home-bgm" class="icon-btn" type="button" aria-label="배경음악 켜기/끄기">
@@ -42,11 +42,11 @@
 
       <div class="home-hero">
         <div class="hero-sprites" aria-hidden="true">
-          <img src="sprites/momonga.png" alt="" class="hero-char hc-1" />
-          <img src="sprites/hachiware.png" alt="" class="hero-char hc-2" />
-          <img src="sprites/chiikawa.png" alt="" class="hero-char hc-main" />
-          <img src="sprites/usagi.png" alt="" class="hero-char hc-3" />
-          <img src="sprites/kurimanju.png" alt="" class="hero-char hc-4" />
+          <img src="sprites/momonga.webp" alt="" class="hero-char hc-1" />
+          <img src="sprites/hachiware.webp" alt="" class="hero-char hc-2" />
+          <img src="sprites/chiikawa.webp" alt="" class="hero-char hc-main" />
+          <img src="sprites/usagi.webp" alt="" class="hero-char hc-3" />
+          <img src="sprites/kurimanju.webp" alt="" class="hero-char hc-4" />
         </div>
         <h1 class="game-title">
           <span class="title-main">치이카와</span>
@@ -71,6 +71,10 @@
 
       <div class="season-section">
         <div id="season-tabs" class="season-tabs" role="tablist" aria-label="치이카와 시즌 팩"></div>
+        <div id="season-progress" class="season-progress" aria-live="polite">
+          <div class="sp-track"><div id="sp-fill" class="sp-fill"></div></div>
+          <span id="sp-label" class="sp-label">시즌 1 · 친구들 0/18 (18마리 남음)</span>
+        </div>
       </div>
 
       <div class="diff-grid" role="radiogroup" aria-label="난이도 선택">
@@ -260,6 +264,15 @@
         <strong id="r-score">1,450점</strong>
       </div>
 
+      <div id="result-season-progress" class="result-season-progress hidden">
+        <div class="rsp-head">
+          <span id="rsp-title">시즌 1 · 치이카와 친구들</span>
+          <strong id="rsp-count">0/18 (0%)</strong>
+        </div>
+        <div class="rsp-track"><div id="rsp-fill" class="rsp-fill"></div></div>
+        <div id="rsp-complete" class="rsp-complete hidden">👑 시즌 도감 100% 완성! 야하~!</div>
+      </div>
+
       <div id="result-new-dex" class="result-new-dex hidden">
         <div class="new-dex-title">🎀 도감에 새로 모인 친구들!</div>
         <div id="result-new-dex-list" class="new-dex-list"></div>
@@ -280,11 +293,19 @@
       <div class="dex-header">
         <div>
           <h2 id="dex-title" class="dex-title">치이카와 도감</h2>
-          <p class="dex-sub">카드를 맞춰 만난 친구들이 모여요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">36</span>)</p>
+          <p class="dex-sub">시즌별로 모든 친구들을 모아 보세요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">108</span> · <span id="dex-modal-pct">0%</span>)</p>
         </div>
         <button id="btn-close-dex" class="icon-btn dex-close" type="button" aria-label="도감 닫기">✕</button>
       </div>
       <div id="dex-season-tabs" class="dex-season-tabs" role="tablist" aria-label="도감 시즌 필터"></div>
+      <div class="dex-toolbar">
+        <div class="dex-prog-track"><div id="dex-prog-fill" class="dex-prog-fill"></div></div>
+        <div id="dex-filter-tabs" class="dex-filter-tabs" role="tablist" aria-label="포획 상태 필터">
+          <button class="dex-f-btn active" data-filter="all" type="button">전체</button>
+          <button class="dex-f-btn" data-filter="uncaught" type="button">미포획</button>
+          <button class="dex-f-btn" data-filter="caught" type="button">포획</button>
+        </div>
+      </div>
       <div id="dex-grid" class="dex-grid"></div>
     </div>
   </div>

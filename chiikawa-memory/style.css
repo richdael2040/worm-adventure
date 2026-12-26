@@ -359,12 +359,15 @@ button > * {
 
 .season-section {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .season-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -377,14 +380,14 @@ button > * {
 
 .season-pill {
   appearance: none;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   border: 2px solid rgba(235, 162, 190, 0.42);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   color: var(--ink-soft);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -396,9 +399,15 @@ button > * {
 }
 
 .season-pill .s-cnt {
-  font-size: 10.5px;
-  opacity: 0.72;
+  font-size: 10px;
+  opacity: 0.75;
   font-variant-numeric: tabular-nums;
+}
+
+.season-pill.is-complete {
+  border-color: #4db6ac;
+  background: linear-gradient(180deg, #e8fbf6 0%, #d2f6ec 100%);
+  color: #145c52;
 }
 
 .season-pill.active {
@@ -415,6 +424,43 @@ button > * {
 
 .season-pill:active {
   transform: scale(0.95);
+}
+
+.season-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 3px;
+}
+
+.sp-track {
+  flex: 1 1 0;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(238, 174, 198, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  overflow: hidden;
+}
+
+.sp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff85b3 0%, #ffbf26 60%, #4db6ac 100%);
+  transition: width 0.32s ease;
+}
+
+.sp-label {
+  flex-shrink: 0;
+  font-size: 10.8px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sp-label.is-complete {
+  color: #c97a00;
 }
 
 .diff-grid {
@@ -1575,6 +1621,57 @@ button > * {
   font-variant-numeric: tabular-nums;
 }
 
+.result-season-progress {
+  width: 100%;
+  background: #ffffff;
+  border: 1.5px solid rgba(240, 166, 194, 0.45);
+  border-radius: 14px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rsp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.rsp-head strong {
+  color: var(--pink-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.rsp-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #fde4ee;
+  overflow: hidden;
+}
+
+.rsp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff85b3, #ffbf26, #4db6ac);
+  transition: width 0.55s ease;
+}
+
+.rsp-complete {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #5c3a00;
+  background: linear-gradient(90deg, #fff099, #ffd54f);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
 .result-new-dex {
   width: 100%;
   background: #ffffff;
@@ -1691,8 +1788,68 @@ button > * {
 
 .dex-season-tabs .season-pill {
   flex: 0 0 auto;
-  padding: 5px 10px;
-  font-size: 11.5px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.dex-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dex-prog-track {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(238, 174, 198, 0.34);
+  overflow: hidden;
+}
+
+.dex-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff85b3, #ffbf26, #4db6ac);
+  transition: width 0.25s ease;
+}
+
+.dex-filter-tabs {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(238, 152, 184, 0.42);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dex-f-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dex-f-btn.active {
+  background: var(--pink);
+  color: #ffffff;
+}
+
+.dex-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
 }
 
 .dex-grid {
