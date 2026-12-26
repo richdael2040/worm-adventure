@@ -1230,6 +1230,10 @@
       st.invincibleTimer = d.spawnGrace;
       st.blinkInvincible = false;
       st.shieldTimer = 0;
+      if (this.renderer) {
+        const r = Math.max(0.001, st.worm.level / Math.max(40, st.stage.bossLevel || 180));
+        this.renderer.smoothSizeZoom = Math.min(1.78, 0.62 + Math.pow(r, 0.38) * 0.76);
+      }
       this.hudText = new Map();
       this.playHud.classList.remove('boss-cinema');
       document.getElementById('start-boosters').classList.add('hidden');
@@ -1289,8 +1293,8 @@
       if (st.bossPhase) return;
       const w = st.worm;
       const viewR = this.viewRadius();
-      const R = Math.min(98, Math.max(62, viewR * 1.3 + 8));
-      const want = Math.min(540, Math.round(FOOD_DENSITY * Math.PI * R * R));
+      const R = Math.min(118, Math.max(62, viewR * 1.35 + 10));
+      const want = Math.min(640, Math.round(FOOD_DENSITY * Math.PI * R * R));
       const farSq = (R + 10) ** 2;
       let count = 0;
       for (let i = st.foods.length - 1; i >= 0; i--) {
@@ -1588,7 +1592,7 @@
         if (!st.banner) {
           st.milestoneBanner = { line1: 'BIGGER', line2: isWorld ? 'WORLD!' : 'SNAKE!', line2Color: isWorld ? '#FF4FD8' : '#33B5FF', timer: 1.55 };
         }
-        if (isWorld) st.worldZoom = Math.min(1.36, st.worldZoom + 0.12);
+        if (isWorld) st.worldZoom = Math.min(1.08, st.worldZoom + 0.03);
         st.nextMilestoneLv = Math.round(w.level * 1.7);
         w.chompSwell = 0.85;
         this.addTrauma(0.2);
@@ -3009,7 +3013,7 @@
       if (!this.renderer) return;
       if (this.currentView === 'wardrobe' && this.previewCanvas) {
         const skin = this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0];
-        this.renderer.drawPortrait(this.previewCanvas, skin, 'lie', nowMs * 0.001);
+        this.renderer.drawPortrait(this.previewCanvas, { ...skin, hatId: this.progress.hatId }, 'lie', nowMs * 0.001);
       }
       if (this.pendingSpecialSkin) {
         const spCanvas = document.getElementById('special-skin-canvas');

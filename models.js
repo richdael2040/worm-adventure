@@ -715,6 +715,76 @@
       }
     });
     for (const k of ['crown', 'crownIn', 'crownBand']) T[k].scale(1.16, 1.08, 1.16).translate(0, 0.68, -0.34);
+
+    make('hatHorns', (m) => {
+      for (const s of [-1, 1]) {
+        curvedHorn(m, [
+          [0.34 * s, 0.02, 0.04, 0.16, 0.15],
+          [0.54 * s, 0.34, -0.08, 0.13, 0.12],
+          [0.72 * s, 0.68, -0.26, 0.085, 0.08],
+          [0.64 * s, 0.96, -0.44, 0.014, 0.014]
+        ], 0.55, 1.0);
+      }
+    });
+    make('hatHornsBand', (m) => {
+      for (const s of [-1, 1]) {
+        addEllipsoid(m, 0.36 * s, 0.05, 0.04, 0.19, 0.075, 0.18, 10, 6);
+      }
+    });
+
+    make('hatHalo', (m) => {
+      const N = 22;
+      const R = 0.58;
+      const r = 0.085;
+      const ringPts = (a, b) => [
+        (R + Math.cos(b) * r) * Math.cos(a),
+        0.54 + Math.sin(b) * r,
+        (R + Math.cos(b) * r) * Math.sin(a)
+      ];
+      const segB = 8;
+      const u = [U_WHITE, 0.5];
+      for (let i = 0; i < N; i++) {
+        const a0 = (i / N) * Math.PI * 2;
+        const a1 = ((i + 1) / N) * Math.PI * 2;
+        for (let j = 0; j < segB; j++) {
+          const b0 = (j / segB) * Math.PI * 2;
+          const b1 = ((j + 1) / segB) * Math.PI * 2;
+          const c = [R * Math.cos((a0 + a1) * 0.5), 0.54, R * Math.sin((a0 + a1) * 0.5)];
+          m.flatQuad(ringPts(a0, b0), ringPts(a1, b0), ringPts(a1, b1), ringPts(a0, b1), u, u, u, u, c);
+        }
+      }
+    });
+    make('hatHaloStar', (m) => {
+      addEllipsoid(m, 0, 0.56, 0.62, 0.16, 0.24, 0.10, 8, 6);
+      addEllipsoid(m, 0, 0.56, 0.62, 0.24, 0.12, 0.10, 8, 6);
+    });
+
+    const royalWall = (m, inner) => {
+      const N = 14;
+      const R0 = inner ? 0.50 : 0.60;
+      const at = (i, y, r) => [Math.cos((i / N) * Math.PI * 2 - Math.PI / 2) * r, y, Math.sin((i / N) * Math.PI * 2 - Math.PI / 2) * r];
+      const u = [U_WHITE, 0.5];
+      for (let i = 0; i < N; i++) {
+        const hi = i % 2 ? 1.05 : 0.48;
+        const hj = i % 2 ? 0.48 : 1.05;
+        const ri = R0 + hi * 0.24;
+        const rj = R0 + hj * 0.24;
+        const mid = at(i + 0.5, 0.35, inner ? 4 : 0);
+        m.flatQuad(at(i, 0, R0), at(i + 1, 0, R0), at(i + 1, hj, rj), at(i, hi, ri), u, u, u, u, mid);
+      }
+    };
+    make('royalCrown', (m) => royalWall(m, false));
+    make('royalCrownIn', (m) => royalWall(m, true));
+    make('royalVelvet', (m) => {
+      addEllipsoid(m, 0, 0.54, 0, 0.50, 0.38, 0.50, 12, 8);
+    });
+    make('royalGems', (m) => {
+      addEllipsoid(m, 0, 1.06, 0.0, 0.19, 0.28, 0.19, 6, 4);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        addEllipsoid(m, Math.cos(a) * 0.64, 0.26, Math.sin(a) * 0.64, 0.11, 0.13, 0.11, 6, 4);
+      }
+    });
     return T;
   }
 

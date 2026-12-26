@@ -213,11 +213,11 @@
       const phone = window.matchMedia?.('(pointer: coarse)').matches;
       this.sunLight.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
       this.sunLight.shadow.camera.near = 4;
-      this.sunLight.shadow.camera.far = 110;
-      this.sunLight.shadow.camera.left = -46;
-      this.sunLight.shadow.camera.right = 46;
-      this.sunLight.shadow.camera.top = 46;
-      this.sunLight.shadow.camera.bottom = -46;
+      this.sunLight.shadow.camera.far = 130;
+      this.sunLight.shadow.camera.left = -58;
+      this.sunLight.shadow.camera.right = 58;
+      this.sunLight.shadow.camera.top = 58;
+      this.sunLight.shadow.camera.bottom = -58;
       this.sunLight.shadow.bias = -0.0005;
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
@@ -253,7 +253,11 @@
         low: MODELS.inflate(this.headParts.chin, 0.042),
         horns: this.headParts.horns.map((g) => (g.attributes.position.count ? MODELS.inflate(g, 0.036) : g)),
         bossHorns: MODELS.inflate(this.headParts.bossHorns, 0.042),
-        crown: MODELS.inflate(mergeGeos([this.headParts.crown, this.headParts.crownBand]), 0.044)
+        crown: MODELS.inflate(mergeGeos([this.headParts.crown, this.headParts.crownBand]), 0.044),
+        hatHorns: MODELS.inflate(mergeGeos([this.headParts.hatHorns, this.headParts.hatHornsBand]), 0.042),
+        hatHalo: MODELS.inflate(mergeGeos([this.headParts.hatHalo, this.headParts.hatHaloStar]), 0.038),
+        hatRoyal: MODELS.inflate(mergeGeos([this.headParts.royalCrown, this.headParts.royalVelvet, this.headParts.royalGems]), 0.045),
+        hatWing: MODELS.inflate(this.headParts.wing, 0.038)
       };
 
       this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x121018, side: THREE.BackSide });
@@ -299,6 +303,7 @@
       this.leanX = new THREE.Quaternion();
       this.leanY = new THREE.Quaternion();
       this.smoothZoom = 1.0;
+      this.smoothSizeZoom = 0.74;
       this.fov = BASE_FOV;
       this.viewR = 34;
       this.arenaR = 800;
@@ -1542,6 +1547,7 @@
       this.playerSkinKey = null;
       this.camFocus.set(0, 0, 0);
       this.smoothZoom = 1.0;
+      this.smoothSizeZoom = 0.74;
 
       const tex = this.createArenaFloorTexture(world);
       const rep = Math.round(R * 0.14);
@@ -1751,19 +1757,37 @@
       };
       if (!this.jawLines) {
         const at = (geo) => geo.clone().translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
-        const gold = MODELS.paintMerge([{ g: this.headParts.crown, color: '#FFD428' }, { g: this.headParts.crownBand, color: '#F5A600' }, { g: this.headParts.crownIn, color: '#C97A00' }]);
+        const P = this.headParts;
+        const gold = MODELS.paintMerge([{ g: P.crown, color: '#FFD428' }, { g: P.crownBand, color: '#F5A600' }, { g: P.crownIn, color: '#C97A00' }]);
+        const hatHornsGeo = MODELS.paintMerge([{ g: P.hatHorns, color: '#D81858', tip: '#36081E' }, { g: P.hatHornsBand, color: '#FFD428' }]);
+        const hatHaloGeo = MODELS.paintMerge([{ g: P.hatHalo, color: '#FFE454' }, { g: P.hatHaloStar, color: '#74F0FF' }]);
+        const hatRoyalGeo = MODELS.paintMerge([
+          { g: P.royalCrown, color: '#FFD428' },
+          { g: P.royalCrownIn, color: '#B86A00' },
+          { g: P.royalVelvet, color: '#A81862' },
+          { g: P.royalGems, color: '#5AE8FF', tip: '#FFFFFF' }
+        ]);
+        const hatWingGeo = at(MODELS.paintMerge([{ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' }]));
         this.jawLines = {
           up: this.headLines.horns.map((h) => at(mergeGeos([this.headLines.up, h]))),
           bossUp: at(mergeGeos([this.headLines.bossUp, this.headLines.bossHorns])),
           low: at(this.headLines.low),
           crown: gold.translate(0, -CROWN_AT.y, -CROWN_AT.z),
-          crownLine: this.headLines.crown.clone().translate(0, -CROWN_AT.y, -CROWN_AT.z)
+          crownLine: this.headLines.crown.clone().translate(0, -CROWN_AT.y, -CROWN_AT.z),
+          hatHorns: hatHornsGeo,
+          hatHornsLine: this.headLines.hatHorns.clone(),
+          hatHalo: hatHaloGeo,
+          hatHaloLine: this.headLines.hatHalo.clone(),
+          hatRoyal: hatRoyalGeo,
+          hatRoyalLine: this.headLines.hatRoyal.clone(),
+          hatWing: hatWingGeo,
+          hatWingLine: at(this.headLines.hatWing)
         };
       }
       const isBoss = Boolean(opts.isBoss);
       const pattern = opts.pattern || 'spiky';
       const [shape, maxEvo] = isBoss ? ['boss', 3] : MODELS.bodyOf(pattern);
-      const wings = pattern === 'angel' || Boolean(opts.hasWings);
+      const wings = pattern === 'angel';
       const map = this.createSnakeSkinTexture(pattern, opts.colors, opts.spikeColor);
       const mapKey = `s_${pattern}_${opts.colors.join('_')}_${opts.spikeColor}`;
       const bodyMat = this.snakeMat(0xffffff, { map, mapKey, shininess: isBoss ? 88 : 66 });
@@ -1773,15 +1797,39 @@
       const upMesh = add(upperJaw, geo.up[0], hero ? this.paintMat('base', null, '', false) : paint('base'), true);
       const lowMesh = add(lowerJaw, geo.low, hero ? this.paintMat('base', null, '', false) : paint('base'));
       const heroSkinUp = hero ? add(upperJaw, geo.skinUp[0], paint('base'), true) : null;
-      const heroSkinLow = hero ? add(lowerJaw, geo.skinLow, paint('base')) : null;
+      const heroSkinLow = hero ? add(upperJaw, geo.skinLow, paint('base')) : null;
       const skinMeshes = hero ? [heroSkinUp, heroSkinLow] : [upMesh, lowMesh];
       const upLine = add(upperJaw, geo.upLine || (isBoss ? this.jawLines.bossUp : this.jawLines.up[0]), this.outlineMat);
       add(lowerJaw, geo.lowLine || this.jawLines.low, this.outlineMat);
+
+      const baseMat = this.paintMat('base', null, '', false);
+      const hatLift = opts.headType ? 0.14 : 0;
+      const hatPos = [0, CROWN_AT.y - JAW_HINGE.y + hatLift, CROWN_AT.z - JAW_HINGE.z];
+
       const crown = new THREE.Group();
-      add(crown, this.jawLines.crown, this.paintMat('base', null, '', false), true);
+      add(crown, this.jawLines.crown, baseMat, true);
       add(crown, this.jawLines.crownLine, this.outlineMat);
-      crown.position.set(0, CROWN_AT.y - JAW_HINGE.y, CROWN_AT.z - JAW_HINGE.z);
+      crown.position.set(...hatPos);
       upperJaw.add(crown);
+
+      let hats = null;
+      if (hero || opts.withHats) {
+        const mkHat = (gGeo, gLine, pos) => {
+          const hg = new THREE.Group();
+          add(hg, gGeo, baseMat, true);
+          add(hg, gLine, this.outlineMat);
+          if (pos) hg.position.set(...pos);
+          hg.visible = false;
+          upperJaw.add(hg);
+          return hg;
+        };
+        hats = {
+          horns: mkHat(this.jawLines.hatHorns, this.jawLines.hatHornsLine, [0, CROWN_AT.y - JAW_HINGE.y + hatLift * 0.7, CROWN_AT.z - JAW_HINGE.z + 0.18]),
+          halo:  mkHat(this.jawLines.hatHalo, this.jawLines.hatHaloLine, [0, CROWN_AT.y - JAW_HINGE.y + hatLift, CROWN_AT.z - JAW_HINGE.z + 0.12]),
+          royal: mkHat(this.jawLines.hatRoyal, this.jawLines.hatRoyalLine, hatPos),
+          wings: mkHat(this.jawLines.hatWing, this.jawLines.hatWingLine, null)
+        };
+      }
 
       const auraPlane = add(head, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createAuraTexture(), transparent: true, opacity: 0.55, depthWrite: false }));
       auraPlane.position.set(0, 0.05, -0.18);
@@ -1812,7 +1860,7 @@
       parent.add(g);
       return {
         group: g, head, upperJaw, lowerJaw, hero, isBoss, hasCustomHead: Boolean(opts.headType), skinMeshes, heroSkinUp, upMesh, upLine, geo,
-        crown, auraPlane, shieldDome, bodyMat, body, tail, shape, maxEvo, paint, painted: 'white', evo: -1
+        crown, hats, hatLift, auraPlane, shieldDome, bodyMat, body, tail, shape, maxEvo, paint, painted: 'white', evo: -1
       };
     }
 
@@ -1882,11 +1930,36 @@
 
       vis.upperJaw.rotation.x = -0.01 - open * (look.duel ? 0.85 : 1.15);
       vis.lowerJaw.rotation.x = 0.01 + open * 0.24;
-      vis.crown.visible = Boolean(crown);
-      if (crown) {
-        const lean = look.lean ?? 0.68;
-        vis.crown.quaternion.copy(vis.head.quaternion).multiply(vis.upperJaw.quaternion).invert()
-          .multiply(this.leanX.setFromAxisAngle(this.axisX, -lean)).multiply(this.leanY.setFromAxisAngle(this.axisY, vis.head.rotation.y));
+
+      const hatId = look.hatId || '';
+      const showGoldCrown = Boolean(crown) || hatId === 'crown';
+      const lean = look.lean ?? 0.68;
+      const uprightQuat = (target, extraSpin = 0) => {
+        target.quaternion.copy(vis.head.quaternion).multiply(vis.upperJaw.quaternion).invert()
+          .multiply(this.leanX.setFromAxisAngle(this.axisX, -lean))
+          .multiply(this.leanY.setFromAxisAngle(this.axisY, vis.head.rotation.y + extraSpin));
+      };
+      vis.crown.visible = showGoldCrown && hatId !== 'royal';
+      if (vis.crown.visible) uprightQuat(vis.crown);
+
+      if (vis.hats) {
+        const showRoyal = hatId === 'royal';
+        const showHorns = hatId === 'horns';
+        const showHalo = hatId === 'halo';
+        const showWings = hatId === 'wings';
+        vis.hats.royal.visible = showRoyal;
+        if (showRoyal) uprightQuat(vis.hats.royal);
+        vis.hats.horns.visible = showHorns;
+        vis.hats.halo.visible = showHalo;
+        if (showHalo) {
+          uprightQuat(vis.hats.halo, t * 1.4);
+          vis.hats.halo.position.y = CROWN_AT.y - JAW_HINGE.y + (vis.hatLift || 0) + Math.sin(t * 4.2) * 0.07;
+        }
+        vis.hats.wings.visible = showWings;
+        if (showWings) {
+          const flap = 1 + Math.sin(t * 7.5) * 0.1;
+          vis.hats.wings.scale.set(flap, 1, 1);
+        }
       }
 
       vis.auraPlane.visible = (aura > 0.12 || swell > 0.15) && open < 0.35;
@@ -2362,13 +2435,13 @@
     syncPlayer(state, t, isBossDuel, isLobby, fever) {
       const w = state.worm;
       const skin = global.WormGame.SKINS.find((s) => s.id === state.skinId) || global.WormGame.SKINS[0];
-      const skinKey = `${skin.id}_${state.hatId}`;
+      const skinKey = `${skin.id}`;
       if (!this.playerVisual || this.playerSkinKey !== skinKey) {
         if (this.playerVisual) this.dynamicGroup.remove(this.playerVisual.group);
         this.playerSkinKey = skinKey;
         this.playerVisual = this.createDragonSnakeVisual({
           colors: skin.colors, pattern: skin.pattern, spikeColor: skin.spikeColor, hornColor: skin.hornColor,
-          hasWings: state.hatId === 'wings' || skin.pattern === 'angel', isBoss: skin.pattern === 'boss', headType: skin.headType, hero: true
+          isBoss: skin.pattern === 'boss', headType: skin.headType, hero: true, withHats: true
         });
       }
       const fast = state.boosting || state.speedPadTimer > 0;
@@ -2377,11 +2450,13 @@
         this.playerVisual.group.visible = false;
         return;
       }
-      const showCrown = !isLobby && !isBossDuel && state.rankInfo.rank === 1;
+      const hatId = state.hatId || 'crown';
+      const showCrown = hatId === 'crown';
       const duelEvo = isBossDuel ? Math.max(1.36, w.bodyScale) : (isLobby ? 0.65 : w.bodyScale);
       this.updateSnakeVisual(this.playerVisual, { ...w, evoScale: duelEvo }, {
         colors: skin.colors, t, rainbow: Boolean(skin.rainbow),
         crown: showCrown,
+        hatId,
         jaw: w.jaw || 0,
         duel: isBossDuel,
         lobby: isLobby,
@@ -2402,7 +2477,11 @@
       const ease = (rate) => 1 - Math.exp(-rate * dt);
       const punchGoal = state.camPunch || 0;
       this.punch += (punchGoal - this.punch) * ease(punchGoal > this.punch ? 38 : 60);
-      this.smoothZoom += ((state.worldZoom || 1) - this.smoothZoom) * ease(3.7);
+      this.smoothZoom += ((state.worldZoom || 1) - this.smoothZoom) * ease(3.4);
+      const bossLv = Math.max(40, (state.stage && state.stage.bossLevel) || 180);
+      const lvRatio = Math.max(0.001, (w.level || 1) / bossLv);
+      const sizeGoal = Math.min(1.78, 0.62 + Math.pow(lvRatio, 0.38) * 0.76);
+      this.smoothSizeZoom += (sizeGoal - this.smoothSizeZoom) * ease(2.8);
       const fast = state.boosting || state.speedPadTimer > 0;
       const pos = this.camTarget;
       const look = this.lookTarget;
@@ -2430,8 +2509,8 @@
         const aheadZ = Math.sin(w.angle) * lead * (portrait ? (angled ? 3.2 : 4.2) : 2.4);
         this.camFocus.x += (w.x + aheadX - this.camFocus.x) * ease(9);
         this.camFocus.z += (w.z + aheadZ - this.camFocus.z) * ease(9);
-        const base = (angled ? 23.5 : 36) * (portrait ? (angled ? 1.24 : 1.36) : 1.02);
-        const dist = base * this.smoothZoom * (1 + Math.max(0, w.bodyScale - 1) * (angled ? 0.28 : 0.34));
+        const base = (angled ? 24 : 36) * (portrait ? (angled ? 1.24 : 1.36) : 1.02);
+        const dist = base * this.smoothSizeZoom * this.smoothZoom;
         const pitchDeg = angled ? 36 : 66;
         const pitch = (pitchDeg * Math.PI) / 180;
         const camFov = angled ? 50 : BASE_FOV;
@@ -3216,6 +3295,7 @@
         this.scene.add(this.studio.group);
       }
       const s = this.studio;
+      const hatId = look.hatId || '';
       const key = `${look.pattern}|${look.headType || ''}|${look.colors.join()}|${look.spikeColor}`;
       if (s.key !== key) {
         if (s.vis) {
@@ -3226,7 +3306,7 @@
         }
         s.vis = this.createDragonSnakeVisual({
           colors: look.colors, pattern: look.pattern, spikeColor: look.spikeColor,
-          isBoss: look.pattern === 'boss', hasWings: look.pattern === 'angel', headType: look.headType
+          isBoss: look.pattern === 'boss', headType: look.headType, withHats: true
         }, s.group);
         s.key = key;
       }
@@ -3245,7 +3325,7 @@
       }
       const closed = Boolean(look.headType && look.headType !== 'shark');
       this.updateSnakeVisual(s.vis, { ...head, angle, bodyScale: 1, evoScale: 1.4, segments }, {
-        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: false, jaw: closed ? 0.0 : (lie ? 0.10 + Math.max(0, Math.sin(t * 2)) * 0.16 : 0.08), aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2, dense: true
+        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: hatId === 'crown', hatId, jaw: closed ? 0.0 : (lie ? 0.10 + Math.max(0, Math.sin(t * 2)) * 0.16 : 0.08), aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2, dense: true
       });
       const W = Math.min(canvas.width, this.canvas.width);
       const H = Math.min(canvas.height, this.canvas.height);
