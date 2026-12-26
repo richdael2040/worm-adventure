@@ -15,23 +15,25 @@
     { colors: ['#EDF3FA', '#AEBFCF', '#FFFFFF'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#FFFFFF' },
     { colors: ['#30BE22', '#A6F042', '#146618'], pattern: 'spotted', spike: '#C4F6FF', splatter: '#1EDB1E' },
     { colors: ['#1E202C', '#FFD028', '#3A4CE0'], pattern: 'armor', spike: '#FFD43B', splatter: '#FFD000' },
+    { colors: ['#A66E3E', '#7A4C24', '#C9935B'], pattern: 'capybara', headType: 'capybara', spike: '#FF8A14', splatter: '#FF9828' },
+    { colors: ['#FFA4C0', '#FF789E', '#FFD4E2'], pattern: 'pinkpig', headType: 'pig', spike: '#FF789E', splatter: '#FF72A4' },
+    { colors: ['#3B7CFF', '#1E4ECC', '#FFFFFF'], pattern: 'husky', headType: 'dog', spike: '#9CD8FF', splatter: '#3890FF' },
     { colors: ['#F5AE18', '#22E6FF', '#1CA64C'], pattern: 'aztec', spike: '#7CEEFF', splatter: '#FFD000' },
     { colors: ['#FF2A14', '#FFD028', '#FF7B14'], pattern: 'inferno', spike: '#FFE04A', splatter: '#FF681E' },
+    { colors: ['#4C86BA', '#26527C', '#F4F8FC'], pattern: 'shark', headType: 'shark', spike: '#76B0DE', splatter: '#48A8F8' },
+    { colors: ['#FFE028', '#F2C010', '#FFFFFF'], pattern: 'bananacat', headType: 'bananacat', spike: '#FFE028', splatter: '#FFE830' },
     { colors: ['#42E0C8', '#143266', '#B2FFF4'], pattern: 'jade', spike: '#9CFFF2', splatter: '#28E8D0' },
     { colors: ['#F02678', '#FF9F28', '#6B28D9'], pattern: 'sunset', spike: '#FFBC42', splatter: '#FF428E' },
     { colors: ['#224CFF', '#FF2ED6', '#FFD43B'], pattern: 'galaxy', spike: '#7CE4FF', splatter: '#9838FF' },
     { colors: ['#DC142C', '#FFF8F0', '#FFD238'], pattern: 'imperial', spike: '#FFF6E0', splatter: '#FF3E6C' },
     { colors: ['#7848F2', '#B69EFF', '#2C1468'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#8A3FFC' },
-    { colors: ['#DEC824', '#28240C', '#F8F098'], pattern: 'python', spike: '#FFF4A0', splatter: '#FFE800' },
-    { colors: ['#F4F6FA', '#22242C', '#D8DCE6'], pattern: 'diamondback', spike: '#FFFFFF', splatter: '#FFFFFF' },
-    { colors: ['#FFFFFF', '#E8203A'], pattern: 'cane', spike: '#E8203A', splatter: '#FF3F70' },
-    { colors: ['#FF5A7A', '#FFFFFF', '#3FA9FF', '#FFFFFF', '#FFD43B', '#FFFFFF', '#58C94A', '#FFFFFF'], pattern: 'beach', spike: '#FFFFFF', splatter: '#FF3FA0' },
-    { colors: ['#E63B7A', '#FFFFFF', '#FF9EC4'], pattern: 'diamond', spike: '#FFFFFF', splatter: '#FF3F8F' },
-    { colors: ['#7CE824', '#FF48C4', '#2F7A14'], pattern: 'franky', spike: '#FF6BD6', splatter: '#66E818' },
-    { colors: ['#FF922B', '#2B1B12', '#FFF3E0'], pattern: 'tiger', spike: '#FFFFFF', splatter: '#FF922B' },
-    { colors: ['#FAF3EC', '#4A342B'], pattern: 'cow', spike: '#4A342B', splatter: '#FFFFFF' },
+    { colors: ['#7CE824', '#FF54C0', '#2F7A14'], pattern: 'franky', headType: 'franky', spike: '#FF6BD6', splatter: '#66E818' },
+    { colors: ['#F8FAFC', '#1A1822', '#E2E8F0'], pattern: 'panda', headType: 'panda', spike: '#1A1822', splatter: '#FFFFFF' },
+    { colors: ['#FAF3EC', '#4A342B'], pattern: 'cow', headType: 'pig', spike: '#FF85A8', splatter: '#FFFFFF' },
+    { colors: ['#FFE034', '#F0B810', '#FFF6A8'], pattern: 'duck', headType: 'duck', spike: '#FF8A14', splatter: '#FFE230' },
+    { colors: ['#32C82C', '#1D941C', '#D2F894'], pattern: 'frog', headType: 'frog', spike: '#88F468', splatter: '#40E84B' },
     { colors: ['#FF92CC', '#F6C28B'], pattern: 'sprinkle', spike: '#FFE066', splatter: '#FF66C4' },
-    { colors: ['#2FB344', '#0F5B25', '#FF4D67'], pattern: 'watermelon', spike: '#FF4D67', splatter: '#FF4A7A' }
+    { colors: ['#FFFFFF', '#E8203A'], pattern: 'cane', spike: '#E8203A', splatter: '#FF3F70' }
   ];
 
   const RIVAL_NAMES = [
@@ -781,27 +783,40 @@
 
       if (tabBar) {
         tabBar.innerHTML = '';
+        const topRow = document.createElement('div');
+        topRow.className = 'skin-filter-row';
+        const tierRow = document.createElement('div');
+        tierRow.className = 'skin-tier-row';
+        const animalTotal = this.WG.SKINS.filter((s) => s.animal).length;
         for (const t of (this.WG.SKIN_TIERS || [{ id: 'all', label: '전체' }])) {
           const tb = document.createElement('button');
           tb.type = 'button';
           tb.className = `tier-tab t-${t.id}${this.wardrobeTier === t.id ? ' active' : ''}`;
-          tb.textContent = t.id === 'vip' ? '👑 VIP' : t.label;
+          tb.textContent = t.id === 'all' ? `전체 (${this.WG.SKINS.length}종)`
+            : t.id === 'animal' ? `🐾 동물·캐릭터 (${animalTotal}종)`
+            : t.id === 'vip' ? '👑 VIP' : t.label;
           tb.addEventListener('click', () => {
             this.sound.playClick();
             this.wardrobeTier = t.id;
             this.renderWardrobeScreen();
           });
-          tabBar.appendChild(tb);
+          (t.id === 'all' || t.id === 'animal' ? topRow : tierRow).appendChild(tb);
         }
+        tabBar.appendChild(topRow);
+        tabBar.appendChild(tierRow);
       }
 
       const list = this.wardrobeTier === 'all'
         ? this.WG.SKINS
-        : this.WG.SKINS.filter((s) => s.tier === this.wardrobeTier);
+        : this.wardrobeTier === 'animal'
+          ? this.WG.SKINS.filter((s) => s.animal)
+          : this.WG.SKINS.filter((s) => s.tier === this.wardrobeTier);
       const secTitle = document.getElementById('skin-section-title');
       const ownedCount = list.filter((s) => isSkinUnlocked(this.progress, s)).length;
       if (secTitle) {
-        const tLabel = this.wardrobeTier === 'all' ? '전체 스킨' : `${this.wardrobeTier.toUpperCase()} 스킨`;
+        const tLabel = this.wardrobeTier === 'all' ? '전체 스킨'
+          : this.wardrobeTier === 'animal' ? '3D 동물·캐릭터 스킨'
+          : `${this.wardrobeTier.toUpperCase()} 스킨`;
         secTitle.textContent = `🐉 ${tLabel} (${ownedCount}/${list.length}종)`;
       }
 
@@ -875,7 +890,7 @@
     }
 
     takePhoto(canvas, look) {
-      const key = `${look.pattern}|${look.colors.join()}|${look.spikeColor}`;
+      const key = `${look.pattern}|${look.headType || ''}|${look.colors.join()}|${look.spikeColor}`;
       const put = (pic) => {
         const ctx = canvas.getContext('2d');
         const k = Math.max(canvas.width / pic.width, canvas.height / pic.height);
@@ -1215,6 +1230,7 @@
         styleKey: index % RIVAL_STYLES.length,
         colors: style.colors,
         pattern: style.pattern,
+        headType: style.headType || null,
         spikeColor: style.spike,
         splatterColor: style.splatter,
         speed: stage.baseSpeed * (0.68 + (index % 4) * 0.05),

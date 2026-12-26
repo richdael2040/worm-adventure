@@ -613,25 +613,44 @@ html, body {
 }
 
 .skin-tier-tabs {
-  display: grid;
-  grid-template-columns: 0.8fr 1.32fr 0.96fr 0.9fr 1.22fr 1.06fr;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 4px 0 12px;
+}
+.skin-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 6px;
+}
+.skin-tier-row {
+  display: grid;
+  grid-template-columns: 1.18fr 0.92fr 0.88fr 1.12fr 1fr;
+  gap: 5px;
 }
 .tier-tab {
   position: relative;
   border: none;
   border-radius: 9px 9px 6px 6px;
-  padding: 8px 2px 7px;
+  padding: 8px 4px 7px;
   font-family: var(--font-num);
   font-weight: 900;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   white-space: nowrap;
   color: #CFE3FF;
   background: #1C4494;
   cursor: pointer;
   box-shadow: 0 3px 0 #122E6E;
   transition: transform 0.1s ease, background 0.12s ease;
+}
+.tier-tab.t-animal {
+  background: linear-gradient(180deg, #E88218 0%, #B85808 100%);
+  color: #FFF7D6;
+  box-shadow: 0 3px 0 #7C3804;
+}
+.tier-tab.t-animal.active {
+  background: linear-gradient(180deg, #FFB824 0%, #E87A0C 100%);
+  color: #FFFFFF;
 }
 .tier-tab:active { transform: translateY(1px); }
 .tier-tab.active {

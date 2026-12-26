@@ -448,19 +448,29 @@
       const key = `skin_${pattern}_${colors.join('_')}_${spikeColor}`;
       if (this.texCache.has(key)) return this.texCache.get(key);
       const [shape] = MODELS.bodyOf(pattern);
-      const noScale = ['cane', 'beach', 'cow', 'sprinkle', 'dots', 'watermelon', 'franky'].includes(pattern);
+      const noScale = ['cane', 'beach', 'cow', 'sprinkle', 'dots', 'watermelon', 'franky', 'capybara', 'pinkpig', 'shiba', 'husky', 'cheesecat', 'bananacat', 'shark', 'duck', 'frog', 'panda'].includes(pattern);
       const scalePower = pattern === 'boss' || pattern === 'scales' || pattern === 'diamondback' || pattern === 'imperial' ? 1.25
         : (pattern === 'spiky' || pattern === 'crystal' || pattern === 'angel' || pattern === 'rainbow' || pattern === 'inferno' || pattern === 'galaxy' || pattern === 'jade' ? 0.95 : 0.72);
       const forcedBelly = pattern === 'boss' ? '#EFE0BE'
         : pattern === 'imperial' ? '#FFF6EE'
         : pattern === 'sprinkle' ? '#F6C28B'
         : pattern === 'cow' ? '#FAF3EC'
+        : pattern === 'capybara' ? '#C9935B'
+        : pattern === 'pinkpig' ? '#FFC6D8'
+        : pattern === 'shiba' ? '#FFF6E6'
+        : pattern === 'husky' ? '#FFFFFF'
+        : pattern === 'cheesecat' ? '#FFF0D8'
+        : pattern === 'bananacat' ? '#FFE848'
+        : pattern === 'shark' ? '#F4F8FC'
+        : pattern === 'duck' ? '#FFE854'
+        : pattern === 'frog' ? '#D2F894'
+        : pattern === 'panda' ? '#FFFFFF'
         : pattern === 'diamondback' ? (colors[0] === '#F4F6FA' ? '#E6EAEF' : '#2A0810')
         : null;
       const c = MODELS.paintSkin((ctx) => this.paintPattern(ctx, pattern, colors), colors, spikeColor, {
         scales: noScale ? false : scalePower,
         full: shape === 'bead' || shape === 'tube',
-        gloss: pattern === 'boss' || pattern === 'armor' || pattern === 'aztec' || pattern === 'jade' || pattern === 'galaxy' ? 1.3 : 1.0,
+        gloss: pattern === 'boss' || pattern === 'armor' || pattern === 'aztec' || pattern === 'jade' || pattern === 'galaxy' ? 1.3 : (noScale ? 0.72 : 1.0),
         belly: forcedBelly
       });
       const tex = new global.THREE.CanvasTexture(c);
@@ -785,6 +795,62 @@
           ctx.fillStyle = c2;
           ctx.beginPath(); ctx.arc(64, y, 5, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (pattern === 'capybara') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.5, c0);
+        grd.addColorStop(1, c1);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = 'rgba(72, 38, 14, 0.16)';
+        ctx.lineWidth = 3;
+        for (let y = 12; y < 128; y += 22) {
+          for (let x = 10; x < 120; x += 26) {
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8, y + 7); ctx.stroke();
+          }
+        }
+      } else if (pattern === 'pinkpig' || pattern === 'duck' || pattern === 'frog') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.3, c0);
+        grd.addColorStop(0.7, c0);
+        grd.addColorStop(1, c1);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+      } else if (pattern === 'shiba' || pattern === 'husky' || pattern === 'shark') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.2, c0);
+        grd.addColorStop(0.5, MODELS.mixHex(c0, '#FFFFFF', 0.1));
+        grd.addColorStop(0.8, c0);
+        grd.addColorStop(1, c1);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+      } else if (pattern === 'cheesecat') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = c1;
+        for (let y = 8; y < 128; y += 32) {
+          ctx.beginPath();
+          ctx.moveTo(14, y + 6); ctx.quadraticCurveTo(64, y - 4, 114, y + 6);
+          ctx.lineTo(114, y + 18); ctx.quadraticCurveTo(64, y + 8, 14, y + 18);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (pattern === 'bananacat') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = 'rgba(210, 150, 10, 0.22)';
+        ctx.fillRect(0, 0, 14, 128);
+        ctx.fillRect(114, 0, 14, 128);
+        ctx.fillStyle = 'rgba(255, 255, 220, 0.35)';
+        ctx.fillRect(54, 0, 20, 128);
+      } else if (pattern === 'panda') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = c1;
+        ctx.fillRect(0, 22, 128, 34);
+        ctx.fillRect(0, 88, 128, 28);
       } else if (pattern === 'franky') {
         ctx.fillStyle = c0;
         ctx.fillRect(0, 0, 128, 128);
@@ -1591,15 +1657,48 @@
     headGeo(opts, wings) {
       const spike = opts.spikeColor || '#FFFFFF';
       const isBoss = Boolean(opts.isBoss);
-      const key = `${opts.hero ? (isBoss ? 'me_boss' : 'me') : (isBoss ? 'boss' : opts.pattern)}_${opts.hero ? '' : opts.colors[0]}_${spike}_${wings}`;
+      const headType = opts.headType || '';
+      const key = headType
+        ? `an_${headType}_${opts.hero ? 'me' : 'rv'}_${opts.colors[0] || ''}_${wings}`
+        : `${opts.hero ? (isBoss ? 'me_boss' : 'me') : (isBoss ? 'boss' : opts.pattern)}_${opts.hero ? '' : opts.colors[0]}_${spike}_${wings}`;
       if (!this.headCache.has(key)) {
         const P = this.headParts;
         const tip = MODELS.mixHex(spike, '#FFFFFF', 0.65);
+        const baseMouth = [{ g: P.palate, color: '#EE0A1E' }, { g: P.teeth, color: '#FFFFFF' }, { g: P.lip, color: '#8F0C24' }, { g: P.nose, color: '#240812' }];
+        const wingPart = wings ? [{ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' }] : [];
+        const low = [{ g: P.floor, color: '#EE0A1E' }, { g: P.lick, color: '#FF7096' }, { g: P.lowTeeth, color: '#FFFFFF' }, { g: P.gullet, color: '#7D0012' }];
+        const at = (g) => g.translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
+
+        if (headType) {
+          const an = MODELS.buildAnimalHead(headType, opts.colors);
+          const skinUp = [{ g: an.skull, skin: true }];
+          const skinLow = [{ g: an.chin, skin: true }];
+          const tuck = (g) => (headType === 'shark' ? g : g.clone().scale(0.84, 0.86, 0.72));
+          const anMouth = headType === 'shark'
+            ? [{ g: P.palate, color: '#EE0A1E' }, { g: P.teeth, color: '#FFFFFF' }]
+            : [{ g: tuck(P.palate), color: '#EE0A1E' }];
+          const anLow = headType === 'shark'
+            ? low
+            : [{ g: tuck(P.floor), color: '#EE0A1E' }, { g: tuck(P.lick), color: '#FF7096' }, { g: tuck(P.gullet), color: '#7D0012' }];
+          const upGeo = at(MODELS.paintMerge([...(opts.hero ? [] : skinUp), ...anMouth, ...an.parts, ...wingPart]));
+          const lowGeo = at(MODELS.paintMerge([...(opts.hero ? [] : skinLow), ...anLow]));
+          const upLine = at(MODELS.inflate(mergeGeos([an.skull, ...an.parts.map((p) => p.g)]), 0.042));
+          const lowLine = at(MODELS.inflate(an.chin, 0.038));
+          this.headCache.set(key, {
+            skinUp: [at(MODELS.paintMerge(skinUp))],
+            skinLow: at(MODELS.paintMerge(skinLow)),
+            up: [upGeo, upGeo, upGeo, upGeo],
+            low: lowGeo,
+            upLine,
+            lowLine
+          });
+          return this.headCache.get(key);
+        }
+
         const skull = isBoss ? P.bossSkull : P.skull;
         const skinUpBaby = [{ g: skull, skin: true }];
         const skinUpFierce = [{ g: skull, skin: true }, { g: P.brow, skin: true }];
         const skinLow = [{ g: P.chin, skin: true }];
-        const baseMouth = [{ g: P.palate, color: '#EE0A1E' }, { g: P.teeth, color: '#FFFFFF' }, { g: P.lip, color: '#8F0C24' }, { g: P.nose, color: '#240812' }];
         const babyEyes = [{ g: P.eyeBaby, color: '#111018' }, { g: P.eyeBabyGlint, color: '#FFFFFF' }];
         const fierceEyes = [
           { g: P.eyeSocket, color: '#120D18' },
@@ -1607,9 +1706,6 @@
           { g: P.eyePupil, color: '#09070D' },
           { g: P.eyeGlint, color: '#FFF6D6' }
         ];
-        const wingPart = wings ? [{ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' }] : [];
-        const low = [{ g: P.floor, color: '#EE0A1E' }, { g: P.lick, color: '#FF7096' }, { g: P.lowTeeth, color: '#FFFFFF' }, { g: P.gullet, color: '#7D0012' }];
-        const at = (g) => g.translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
 
         if (isBoss) {
           const bossUp = at(MODELS.paintMerge([...(opts.hero ? [] : skinUpFierce), ...baseMouth, ...fierceEyes, ...wingPart, { g: P.bossHorns, color: spike, tip }]));
@@ -1679,8 +1775,8 @@
       const heroSkinUp = hero ? add(upperJaw, geo.skinUp[0], paint('base'), true) : null;
       const heroSkinLow = hero ? add(lowerJaw, geo.skinLow, paint('base')) : null;
       const skinMeshes = hero ? [heroSkinUp, heroSkinLow] : [upMesh, lowMesh];
-      const upLine = add(upperJaw, isBoss ? this.jawLines.bossUp : this.jawLines.up[0], this.outlineMat);
-      add(lowerJaw, this.jawLines.low, this.outlineMat);
+      const upLine = add(upperJaw, geo.upLine || (isBoss ? this.jawLines.bossUp : this.jawLines.up[0]), this.outlineMat);
+      add(lowerJaw, geo.lowLine || this.jawLines.low, this.outlineMat);
       const crown = new THREE.Group();
       add(crown, this.jawLines.crown, this.paintMat('base', null, '', false), true);
       add(crown, this.jawLines.crownLine, this.outlineMat);
@@ -1715,7 +1811,7 @@
 
       parent.add(g);
       return {
-        group: g, head, upperJaw, lowerJaw, hero, isBoss, skinMeshes, heroSkinUp, upMesh, upLine, geo,
+        group: g, head, upperJaw, lowerJaw, hero, isBoss, hasCustomHead: Boolean(opts.headType), skinMeshes, heroSkinUp, upMesh, upLine, geo,
         crown, auraPlane, shieldDome, bodyMat, body, tail, shape, maxEvo, paint, painted: 'white', evo: -1
       };
     }
@@ -1723,6 +1819,10 @@
     evolve(vis, scale) {
       if (vis.isBoss) {
         vis.body.shape(this.segGeo('boss', 3));
+        return;
+      }
+      if (vis.hasCustomHead) {
+        vis.body.shape(this.segGeo(vis.shape, 0));
         return;
       }
       const evo = MODELS.evoOf(scale);
@@ -1898,7 +1998,7 @@
     acquireRivalVisual(rv) {
       const pool = this.visPool.get(rv.styleKey);
       if (pool && pool.length) return pool.pop();
-      return this.createDragonSnakeVisual({ colors: rv.colors, pattern: rv.pattern, spikeColor: rv.spikeColor });
+      return this.createDragonSnakeVisual({ colors: rv.colors, pattern: rv.pattern, spikeColor: rv.spikeColor, headType: rv.headType });
     }
 
     releaseRivalVisual(id) {
@@ -2039,7 +2139,7 @@
         this.warm.push(() => {
           const pool = this.visPool.get(rv.styleKey) || [];
           if (pool.length || [...this.rivalVisuals.values()].some((h) => h.key === rv.styleKey)) return;
-          const vis = this.createDragonSnakeVisual({ colors: rv.colors, pattern: rv.pattern, spikeColor: rv.spikeColor });
+          const vis = this.createDragonSnakeVisual({ colors: rv.colors, pattern: rv.pattern, spikeColor: rv.spikeColor, headType: rv.headType });
           vis.group.visible = false;
           if (vis.bodyMat.map) this.renderer.initTexture(vis.bodyMat.map);
           this.visPool.set(rv.styleKey, [...pool, vis]);
@@ -2268,7 +2368,7 @@
         this.playerSkinKey = skinKey;
         this.playerVisual = this.createDragonSnakeVisual({
           colors: skin.colors, pattern: skin.pattern, spikeColor: skin.spikeColor, hornColor: skin.hornColor,
-          hasWings: state.hatId === 'wings' || skin.pattern === 'angel', isBoss: skin.pattern === 'boss', hero: true
+          hasWings: state.hatId === 'wings' || skin.pattern === 'angel', isBoss: skin.pattern === 'boss', headType: skin.headType, hero: true
         });
       }
       const fast = state.boosting || state.speedPadTimer > 0;
@@ -3110,7 +3210,7 @@
         this.scene.add(this.studio.group);
       }
       const s = this.studio;
-      const key = `${look.pattern}|${look.colors.join()}|${look.spikeColor}`;
+      const key = `${look.pattern}|${look.headType || ''}|${look.colors.join()}|${look.spikeColor}`;
       if (s.key !== key) {
         if (s.vis) {
           s.group.remove(s.vis.group);
@@ -3120,7 +3220,7 @@
         }
         s.vis = this.createDragonSnakeVisual({
           colors: look.colors, pattern: look.pattern, spikeColor: look.spikeColor,
-          isBoss: look.pattern === 'boss', hasWings: look.pattern === 'angel'
+          isBoss: look.pattern === 'boss', hasWings: look.pattern === 'angel', headType: look.headType
         }, s.group);
         s.key = key;
       }
@@ -3137,8 +3237,9 @@
         z += Math.sin(a) * (i ? 0.29 : 0.56);
         segments.push({ x, z });
       }
+      const closed = Boolean(look.headType && look.headType !== 'shark');
       this.updateSnakeVisual(s.vis, { ...head, angle, bodyScale: 1, evoScale: 1.4, segments }, {
-        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: false, jaw: lie ? 0.10 + Math.max(0, Math.sin(t * 2)) * 0.16 : 0.08, aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2, dense: true
+        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: false, jaw: closed ? 0.0 : (lie ? 0.10 + Math.max(0, Math.sin(t * 2)) * 0.16 : 0.08), aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2, dense: true
       });
       const W = Math.min(canvas.width, this.canvas.width);
       const H = Math.min(canvas.height, this.canvas.height);

@@ -8,8 +8,11 @@
     spiky: ['plate', 3], rainbow: ['plate', 3], angel: ['plate', 3], scales: ['plate', 3],
     inferno: ['plate', 3], imperial: ['plate', 3],
     diamondback: ['plate', 2], tiger: ['plate', 2], spotted: ['plate', 2],
-    diamond: ['plate', 1], heart: ['plate', 1], star: ['plate', 1], franky: ['plate', 1],
+    diamond: ['plate', 1], heart: ['plate', 1], star: ['plate', 1], franky: ['plate', 0],
     cow: ['plate', 0], sprinkle: ['plate', 0],
+    capybara: ['plate', 0], pinkpig: ['plate', 0], shiba: ['plate', 0], husky: ['plate', 0],
+    cheesecat: ['plate', 0], bananacat: ['plate', 0], shark: ['plate', 0], duck: ['plate', 0],
+    frog: ['plate', 0], panda: ['plate', 0],
     crystal: ['crystal', 3], jade: ['crystal', 3], galaxy: ['crystal', 3],
     armor: ['armor', 3], aztec: ['armor', 3], sunset: ['armor', 3], ribs: ['armor', 2], boss: ['boss', 3],
     dots: ['bead', 0], watermelon: ['bead', 0], python: ['plate', 1], beach: ['bead', 0], cane: ['tube', 0]
@@ -715,6 +718,311 @@
     return T;
   }
 
+  function addEllipsoid(out, cx, cy, cz, rx, ry, rz, segU = 12, segV = 8, rot = [0, 0, 0], uVal = U_WHITE) {
+    const [ax, ay, az] = rot;
+    const cxr = Math.cos(ax), sxr = Math.sin(ax);
+    const cyr = Math.cos(ay), syr = Math.sin(ay);
+    const czr = Math.cos(az), szr = Math.sin(az);
+    const xform = (x, y, z) => {
+      let x1 = x, y1 = y * cxr - z * sxr, z1 = y * sxr + z * cxr;
+      let x2 = x1 * cyr + z1 * syr, y2 = y1, z2 = -x1 * syr + z1 * cyr;
+      return [x2 * czr - y2 * szr, x2 * szr + y2 * czr, z2];
+    };
+    const base = out.pos.length / 3;
+    for (let iv = 0; iv <= segV; iv++) {
+      const phi = (iv / segV) * Math.PI;
+      const sp = Math.sin(phi), cp = Math.cos(phi);
+      for (let iu = 0; iu <= segU; iu++) {
+        const theta = (iu / segU) * Math.PI * 2;
+        const ct = Math.cos(theta), st = Math.sin(theta);
+        const lx = sp * ct * rx, ly = cp * ry, lz = sp * st * rz;
+        const [px, py, pz] = xform(lx, ly, lz);
+        const [nx, ny, nz] = xform(sp * ct / Math.max(1e-4, rx), cp / Math.max(1e-4, ry), sp * st / Math.max(1e-4, rz));
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        out.pos.push(cx + px, cy + py, cz + pz);
+        out.nor.push(nx / nl, ny / nl, nz / nl);
+        out.uv.push(uVal, 0.5);
+      }
+    }
+    const stride = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = base + iv * stride + iu;
+        const b = a + 1;
+        const c = a + stride + 1;
+        const d = a + stride;
+        if (iv > 0) out.idx.push(a, b, d);
+        if (iv < segV - 1) out.idx.push(b, c, d);
+      }
+    }
+  }
+
+  function cuteRing(w, h, flatTop = 0, drop = -0.02) {
+    return [
+      [w * 0.86, drop],
+      [w * 1.00, h * 0.22],
+      [w * 0.96, h * 0.56],
+      [w * 0.78, h * (0.84 + flatTop * 0.08)],
+      [w * 0.44, h * (0.97 + flatTop * 0.03)],
+      [0.0, h]
+    ];
+  }
+
+  function buildAnimalHead(type, colors = []) {
+    const coat = colors[0] || '#C8844A';
+    const sub = colors[1] || '#FFFFFF';
+    const mk = (fn) => { const m = new MeshBuilder(); fn(m); return m.build(); };
+    const skullOf = (rows, w = 0.86, h = 0.72, zMin = -0.78, zMax = 1.32) => mk((m) => m.smoothLoft(rows, { w, h, zMin, zMax }));
+    const chinRing = (w, d) => [[0.0, -d], [w * 0.46, -d * 0.94], [w * 0.80, -d * 0.62], [w * 0.92, -d * 0.18], [0.86 * w, 0.02]];
+    const defaultChin = (zMax = 1.24, wMax = 0.78) => mk((m) => m.smoothLoft([
+      [-0.66, chinRing(wMax * 0.72, 0.20)],
+      [-0.18, chinRing(wMax, 0.26)],
+      [0.36,  chinRing(wMax * 0.88, 0.24)],
+      [0.86,  chinRing(wMax * 0.64, 0.19)],
+      [zMax,  chinRing(wMax * 0.30, 0.10)]
+    ], { w: wMax, h: 0.26, zMin: -0.68, zMax: zMax + 0.04, cy: 0.45 }));
+
+    let skull;
+    let chin = defaultChin(1.18, 0.78);
+    const parts = [];
+    const addBall = (color, cx, cy, cz, rx, ry, rz, rot = [0, 0, 0], u = 12, v = 8) => {
+      parts.push({ g: mk((m) => addEllipsoid(m, cx, cy, cz, rx, ry, rz, u, v, rot)), color });
+    };
+    const addPair = (color, cx, cy, cz, rx, ry, rz, rot = [0, 0, 0], u = 10, v = 8) => {
+      for (const s of [-1, 1]) addBall(color, cx * s, cy, cz, rx, ry, rz, [rot[0], rot[1] * s, rot[2] * s], u, v);
+    };
+    const addEarHorn = (color, pts, tip) => {
+      parts.push({
+        g: mk((m) => {
+          for (const s of [-1, 1]) curvedHorn(m, pts.map(([x, y, z, ra, rs]) => [x * s, y, z, ra, rs]), 0.55, 1.0);
+        }),
+        color, tip
+      });
+    };
+
+    if (type === 'capybara') {
+      skull = skullOf([
+        [-0.76, cuteRing(0.62, 0.54, 0.4)],
+        [-0.30, cuteRing(0.84, 0.72, 0.5)],
+        [0.24,  cuteRing(0.80, 0.74, 0.6)],
+        [0.74,  cuteRing(0.68, 0.68, 0.7)],
+        [1.14,  cuteRing(0.58, 0.58, 0.6)],
+        [1.32,  cuteRing(0.42, 0.42, 0.3)],
+        [1.40,  cuteRing(0.22, 0.22, 0.0)]
+      ], 0.84, 0.74, -0.78, 1.42);
+      chin = defaultChin(1.30, 0.76);
+      addPair('#6E4222', 0.62, 0.68, -0.26, 0.16, 0.19, 0.12, [0, 0.25, -0.35]);
+      addPair('#3E2210', 0.63, 0.67, -0.20, 0.09, 0.11, 0.07, [0, 0.25, -0.35]);
+      addBall('#543018', 0, 0.34, 1.24, 0.40, 0.24, 0.22);
+      addPair('#1E1008', 0.16, 0.38, 1.41, 0.065, 0.055, 0.045);
+      addPair('#161018', 0.62, 0.48, 0.46, 0.11, 0.09, 0.13);
+      addPair('#FFFFFF', 0.69, 0.51, 0.52, 0.036, 0.034, 0.036);
+      addPair('#8A5830', 0.60, 0.56, 0.46, 0.13, 0.055, 0.16, [0, 0, -0.18]);
+      addBall('#FF8A14', 0, 0.90, 0.18, 0.28, 0.21, 0.28, [0, 0, 0], 14, 10);
+      addBall('#FFA834', -0.06, 0.96, 0.24, 0.10, 0.07, 0.10);
+      addBall('#2EC438', 0.12, 1.12, 0.14, 0.14, 0.045, 0.07, [0.15, 0.3, 0.38]);
+      addBall('#5C3818', 0, 1.10, 0.18, 0.035, 0.05, 0.035);
+      addPair('#623A1C', 0.66, -0.06, 0.24, 0.18, 0.13, 0.22, [0, 0.2, 0]);
+    } else if (type === 'pig') {
+      const isSpotted = coat === '#FAF3EC';
+      skull = skullOf([
+        [-0.74, cuteRing(0.62, 0.56, 0.1)],
+        [-0.24, cuteRing(0.88, 0.76, 0.2)],
+        [0.30,  cuteRing(0.84, 0.72, 0.1)],
+        [0.78,  cuteRing(0.68, 0.58, 0.0)],
+        [1.12,  cuteRing(0.46, 0.42, 0.0)],
+        [1.24,  cuteRing(0.24, 0.24, 0.0)]
+      ], 0.88, 0.76, -0.76, 1.26);
+      chin = defaultChin(1.16, 0.80);
+      addBall('#FF85A8', 0, 0.26, 1.22, 0.38, 0.25, 0.20, [0, 0, 0], 14, 10);
+      addPair('#5A182C', 0.14, 0.27, 1.38, 0.065, 0.095, 0.045);
+      addEarHorn(isSpotted ? '#F2D2C8' : '#FFA6C0', [
+        [0.52, 0.62, -0.14, 0.22, 0.13],
+        [0.74, 0.84, 0.02, 0.14, 0.09],
+        [0.86, 0.94, 0.18, 0.01, 0.01]
+      ], isSpotted ? '#6E463A' : '#FF7EA4');
+      addEarHorn('#FF6B94', [
+        [0.54, 0.62, -0.06, 0.14, 0.08],
+        [0.78, 0.86, 0.12, 0.01, 0.01]
+      ]);
+      if (isSpotted) addPair('#4A342B', 0.52, 0.48, 0.56, 0.17, 0.15, 0.18);
+      addPair('#14101A', 0.50, 0.46, 0.66, 0.12, 0.13, 0.12);
+      addPair('#FFFFFF', 0.54, 0.51, 0.74, 0.044, 0.048, 0.044);
+      addPair('#FF7A9E', 0.66, 0.24, 0.68, 0.14, 0.09, 0.13);
+      addPair(isSpotted ? '#543A30' : '#FF6F98', 0.72, -0.08, 0.38, 0.18, 0.14, 0.22, [0, 0.25, 0]);
+    } else if (type === 'dog') {
+      skull = skullOf([
+        [-0.74, cuteRing(0.60, 0.54, 0.1)],
+        [-0.24, cuteRing(0.86, 0.74, 0.2)],
+        [0.28,  cuteRing(0.80, 0.68, 0.1)],
+        [0.74,  cuteRing(0.58, 0.50, 0.0)],
+        [1.12,  cuteRing(0.40, 0.36, 0.0)],
+        [1.34,  cuteRing(0.22, 0.22, 0.0)]
+      ], 0.86, 0.74, -0.76, 1.36);
+      chin = defaultChin(1.26, 0.76);
+      addEarHorn(coat, [
+        [0.44, 0.62, -0.16, 0.24, 0.14],
+        [0.58, 0.94, -0.10, 0.14, 0.09],
+        [0.64, 1.18, -0.02, 0.01, 0.01]
+      ], coat);
+      addEarHorn('#FFF0E6', [
+        [0.46, 0.64, -0.08, 0.15, 0.08],
+        [0.60, 1.06, 0.00, 0.01, 0.01]
+      ]);
+      addPair('#FFFFFF', 0.30, 0.20, 0.94, 0.24, 0.18, 0.28);
+      addBall('#FFFFFF', 0, 0.24, 1.12, 0.30, 0.22, 0.24);
+      addBall('#18141E', 0, 0.34, 1.34, 0.14, 0.11, 0.11);
+      addBall('#FFFFFF', -0.04, 0.38, 1.42, 0.035, 0.025, 0.025);
+      addPair('#14101C', 0.48, 0.48, 0.58, 0.12, 0.13, 0.12);
+      addPair('#FFFFFF', 0.52, 0.53, 0.66, 0.045, 0.048, 0.045);
+      addPair('#FFF7E6', 0.34, 0.62, 0.64, 0.085, 0.055, 0.065);
+    } else if (type === 'cat' || type === 'bananacat') {
+      const isBanana = type === 'bananacat';
+      skull = skullOf([
+        [-0.72, cuteRing(0.58, 0.52, 0.1)],
+        [-0.22, cuteRing(0.84, 0.72, 0.15)],
+        [0.32,  cuteRing(0.80, 0.68, 0.1)],
+        [0.82,  cuteRing(0.58, 0.50, 0.0)],
+        [1.14,  cuteRing(0.34, 0.30, 0.0)],
+        [1.22,  cuteRing(0.18, 0.18, 0.0)]
+      ], 0.84, 0.72, -0.74, 1.24);
+      chin = defaultChin(1.14, 0.74);
+      if (isBanana) {
+        addBall('#FFFFFF', 0, 0.34, 0.58, 0.64, 0.54, 0.58, [0, 0, 0], 14, 10);
+        const peel = (pts) => parts.push({ g: mk((m) => curvedHorn(m, pts, 0.55, 1.0)), color: '#FFE024', tip: '#9A6414' });
+        peel([[0, 0.66, -0.05, 0.24, 0.42], [0, 1.06, -0.52, 0.18, 0.34], [0, 1.18, -1.12, 0.04, 0.10]]);
+        for (const s of [-1, 1]) {
+          peel([[0.64 * s, 0.36, -0.05, 0.28, 0.18], [1.08 * s, 0.44, -0.50, 0.22, 0.14], [1.26 * s, 0.34, -1.04, 0.05, 0.04]]);
+        }
+        addEarHorn('#FFFFFF', [[0.34, 0.66, 0.32, 0.16, 0.10], [0.46, 0.94, 0.38, 0.01, 0.01]]);
+        addEarHorn('#FF98B8', [[0.35, 0.67, 0.38, 0.09, 0.06], [0.44, 0.88, 0.42, 0.01, 0.01]]);
+      } else {
+        addEarHorn(coat, [[0.42, 0.60, -0.08, 0.24, 0.13], [0.58, 0.98, 0.02, 0.12, 0.07], [0.64, 1.16, 0.08, 0.01, 0.01]], coat);
+        addEarHorn('#FF94B4', [[0.44, 0.62, 0.00, 0.14, 0.07], [0.58, 1.02, 0.08, 0.01, 0.01]]);
+      }
+      addPair('#FFFFFF', 0.18, 0.18, 1.04, 0.18, 0.13, 0.16);
+      addBall('#FF6B94', 0, 0.28, 1.19, 0.11, 0.08, 0.09);
+      addPair('#14101C', 0.44, 0.45, 0.68, 0.13, 0.14, 0.12);
+      addPair('#FFFFFF', 0.48, 0.50, 0.76, 0.05, 0.055, 0.048);
+      addPair('#FF88AA', 0.56, 0.26, 0.78, 0.11, 0.065, 0.09);
+      for (const s of [-1, 1]) {
+        for (const dy of [-0.04, 0.06]) {
+          parts.push({
+            g: mk((m) => curvedHorn(m, [[0.46 * s, 0.22 + dy, 0.92, 0.024, 0.024], [0.88 * s, 0.20 + dy * 1.6, 0.86, 0.008, 0.008]], 0.5, 0.5)),
+            color: '#2A202C'
+          });
+        }
+      }
+    } else if (type === 'shark') {
+      skull = skullOf([
+        [-0.80, cuteRing(0.60, 0.54, 0.1)],
+        [-0.32, cuteRing(0.84, 0.68, 0.1)],
+        [0.24,  cuteRing(0.76, 0.62, 0.0)],
+        [0.76,  cuteRing(0.58, 0.46, 0.0)],
+        [1.22,  cuteRing(0.38, 0.30, 0.0)],
+        [1.54,  cuteRing(0.16, 0.14, 0.0)]
+      ], 0.84, 0.68, -0.82, 1.56);
+      chin = defaultChin(1.36, 0.72);
+      parts.push({
+        g: mk((m) => ridgeBlade(m, [0, 0.56, -0.22], [0, 0.86, -0.52], 1.24, 0.42, 0.11, 0.55, 1.0)),
+        color: '#3B74A8', tip: '#244C74'
+      });
+      parts.push({
+        g: mk((m) => {
+          for (const s of [-1, 1]) ridgeBlade(m, [0.68 * s, 0.06, -0.34], [0.82 * s, -0.06, -0.58], 1.02, 0.34, 0.08, 0.55, 1.0);
+        }),
+        color: '#4C86BA', tip: '#2A5884'
+      });
+      addPair('#10141C', 0.58, 0.36, 0.58, 0.10, 0.09, 0.14);
+      addPair('#FFFFFF', 0.64, 0.40, 0.64, 0.032, 0.032, 0.032);
+      for (const s of [-1, 1]) {
+        for (let g = 0; g < 3; g++) {
+          addBall('#1C344C', 0.78 * s, 0.24, -0.02 - g * 0.16, 0.03, 0.15, 0.035);
+        }
+      }
+    } else if (type === 'duck') {
+      skull = skullOf([
+        [-0.70, cuteRing(0.58, 0.54, 0.1)],
+        [-0.20, cuteRing(0.84, 0.74, 0.1)],
+        [0.32,  cuteRing(0.78, 0.70, 0.0)],
+        [0.76,  cuteRing(0.56, 0.50, 0.0)],
+        [1.00,  cuteRing(0.28, 0.26, 0.0)]
+      ], 0.84, 0.74, -0.72, 1.02);
+      chin = defaultChin(1.06, 0.70);
+      addBall('#FF8A14', 0, 0.22, 1.14, 0.44, 0.15, 0.42, [0, 0, 0], 14, 10);
+      addBall('#E06808', 0, 0.28, 1.08, 0.26, 0.09, 0.22);
+      parts.push({
+        g: mk((m) => {
+          curvedHorn(m, [[0, 0.70, 0.04, 0.10, 0.08], [0, 0.98, -0.14, 0.05, 0.04], [0, 1.08, -0.34, 0.01, 0.01]], 0.55, 1.0);
+          curvedHorn(m, [[0, 0.68, -0.12, 0.08, 0.06], [0, 0.88, -0.34, 0.01, 0.01]], 0.55, 1.0);
+        }),
+        color: '#FFE034', tip: '#FFF4A8'
+      });
+      addPair('#14101A', 0.52, 0.48, 0.50, 0.13, 0.14, 0.13);
+      addPair('#FFFFFF', 0.56, 0.53, 0.58, 0.05, 0.054, 0.05);
+      addPair('#FF7C9C', 0.66, 0.28, 0.54, 0.13, 0.08, 0.12);
+      addPair('#FFD422', 0.76, 0.16, -0.22, 0.16, 0.12, 0.34, [0, 0.35, -0.2]);
+    } else if (type === 'frog') {
+      skull = skullOf([
+        [-0.72, cuteRing(0.60, 0.46, 0.3)],
+        [-0.20, cuteRing(0.88, 0.58, 0.35)],
+        [0.34,  cuteRing(0.84, 0.54, 0.25)],
+        [0.82,  cuteRing(0.64, 0.42, 0.1)],
+        [1.14,  cuteRing(0.38, 0.26, 0.0)],
+        [1.24,  cuteRing(0.18, 0.14, 0.0)]
+      ], 0.88, 0.58, -0.74, 1.26);
+      chin = defaultChin(1.16, 0.80);
+      addPair('#2EC428', 0.44, 0.66, 0.34, 0.26, 0.26, 0.24, [0, 0, 0], 14, 10);
+      addPair('#FFFFFF', 0.46, 0.68, 0.48, 0.19, 0.20, 0.15, [0, 0, 0], 12, 8);
+      addPair('#101018', 0.47, 0.68, 0.58, 0.12, 0.13, 0.09);
+      addPair('#FFFFFF', 0.50, 0.74, 0.64, 0.045, 0.048, 0.04);
+      addPair('#FF789C', 0.68, 0.24, 0.62, 0.15, 0.09, 0.14);
+      addPair('#165A18', 0.16, 0.32, 1.12, 0.045, 0.035, 0.04);
+    } else if (type === 'panda') {
+      skull = skullOf([
+        [-0.74, cuteRing(0.62, 0.56, 0.1)],
+        [-0.24, cuteRing(0.88, 0.76, 0.15)],
+        [0.32,  cuteRing(0.84, 0.72, 0.1)],
+        [0.80,  cuteRing(0.62, 0.54, 0.0)],
+        [1.12,  cuteRing(0.38, 0.34, 0.0)],
+        [1.22,  cuteRing(0.20, 0.20, 0.0)]
+      ], 0.88, 0.76, -0.76, 1.24);
+      chin = defaultChin(1.14, 0.78);
+      addPair('#181620', 0.58, 0.74, -0.14, 0.24, 0.24, 0.15, [0, 0.2, -0.25], 12, 10);
+      addPair('#181620', 0.48, 0.44, 0.62, 0.20, 0.17, 0.16, [0, 0, -0.25]);
+      addPair('#FFFFFF', 0.50, 0.46, 0.74, 0.075, 0.08, 0.06);
+      addPair('#101018', 0.51, 0.46, 0.78, 0.045, 0.05, 0.04);
+      addBall('#181620', 0, 0.28, 1.22, 0.16, 0.11, 0.11);
+      addPair('#181620', 0.70, -0.06, 0.34, 0.19, 0.14, 0.22, [0, 0.25, 0]);
+    } else {
+      skull = skullOf([
+        [-0.74, cuteRing(0.60, 0.54, 0.3)],
+        [-0.24, cuteRing(0.86, 0.70, 0.35)],
+        [0.32,  cuteRing(0.82, 0.66, 0.25)],
+        [0.80,  cuteRing(0.62, 0.52, 0.1)],
+        [1.14,  cuteRing(0.38, 0.34, 0.0)],
+        [1.24,  cuteRing(0.20, 0.20, 0.0)]
+      ], 0.86, 0.70, -0.76, 1.26);
+      chin = defaultChin(1.16, 0.78);
+      addBall('#3C6E18', 0, 0.64, 0.16, 0.46, 0.12, 0.50);
+      for (const [bx, by, bz, rx, ry, rz] of [
+        [-0.16, 0.74, 0.36, 0.20, 0.18, 0.22], [0.16, 0.74, 0.36, 0.20, 0.18, 0.22],
+        [-0.18, 0.78, 0.12, 0.21, 0.20, 0.22], [0.18, 0.78, 0.12, 0.21, 0.20, 0.22],
+        [-0.14, 0.74, -0.12, 0.18, 0.17, 0.20], [0.14, 0.74, -0.12, 0.18, 0.17, 0.20]
+      ]) {
+        addBall('#FF54C0', bx, by, bz, rx, ry, rz, [0, 0, 0], 10, 8);
+      }
+      addBall('#B81C78', 0, 0.79, 0.14, 0.04, 0.16, 0.42);
+      addPair('#C8D4E4', 0.82, 0.22, -0.06, 0.14, 0.07, 0.07);
+      addPair('#FFE054', 0.96, 0.22, -0.06, 0.09, 0.14, 0.14);
+      addPair('#16280C', 0.52, 0.42, 0.64, 0.15, 0.12, 0.13);
+      addPair('#FFF268', 0.54, 0.42, 0.70, 0.11, 0.09, 0.09);
+      addPair('#101018', 0.56, 0.42, 0.76, 0.045, 0.06, 0.045);
+    }
+
+    return { skull, chin, parts };
+  }
+
   function paintMerge(parts) {
     const THREE = global.THREE;
     const pos = [];
@@ -883,6 +1191,6 @@
 
   global.WormGame = global.WormGame || {};
   global.WormGame.models = {
-    evoOf, bodyOf, buildSegment, buildTail, buildHeadParts, inflate, paintMerge, paintSkin, mixHex, bellyColor
+    evoOf, bodyOf, buildSegment, buildTail, buildHeadParts, buildAnimalHead, inflate, paintMerge, paintSkin, mixHex, bellyColor
   };
 })(window);
