@@ -2,6 +2,7 @@
   const STORAGE_KEY = 'pokemon_memory_v1';
   const POKEMON_LIST = window.POKEMON_LIST;
   const POKEMON_TYPES = window.POKEMON_TYPES;
+  const POKEMON_SEASONS = window.POKEMON_SEASONS || [{ id: 'all', short: '전체', label: '전체 시즌', desc: '' }];
   const DIFFICULTIES = window.DIFFICULTIES;
   const GAME_MODES = window.GAME_MODES;
 
@@ -12,14 +13,18 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const muted = !!parsed.muted;
+        const validSeason = POKEMON_SEASONS.some((s) => s.id === parsed.season) ? parsed.season : 'all';
         return {
-          muted: !!parsed.muted,
+          muted,
+          bgmMuted: typeof parsed.bgmMuted === 'boolean' ? parsed.bgmMuted : muted,
+          season: validSeason,
           caught: Array.isArray(parsed.caught) ? parsed.caught : [],
           records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
         };
       }
     } catch (e) {}
-    return { muted: false, caught: [], records: {} };
+    return { muted: false, bgmMuted: false, season: 'all', caught: [], records: {} };
   }
 
   function writeSave(save) {
@@ -97,9 +102,14 @@
       this.save = loadSave();
       this.sound = new window.SoundEngine();
       this.sound.setMuted(this.save.muted);
+      this.sound.setBgmMuted(this.save.bgmMuted);
+      this.sound.bgmTheme = 'home';
+      this.sound.bgmWanted = true;
 
       this.selectedMode = 'solo';
       this.selectedDiff = 'normal';
+      this.selectedSeason = this.save.season || 'all';
+      this.dexSeason = 'all';
 
       this.state = {
         phase: 'home', // 'home' | 'peek' | 'playing' | 'ended'
@@ -141,28 +151,91 @@
         window.visualViewport.addEventListener('resize', syncViewportHeight);
       }
 
+      this.buildSeasonTabs();
       this.bindUI();
       this.syncSoundButtons();
       this.renderHome();
       this.preloadSprites();
     }
 
+    getSeasonPool(seasonId = this.selectedSeason) {
+      if (!seasonId || seasonId === 'all') return POKEMON_LIST;
+      const list = POKEMON_LIST.filter((p) => p.season === seasonId);
+      return list.length >= 12 ? list : POKEMON_LIST;
+    }
+
+    buildSeasonTabs() {
+      const wrap = $('season-tabs');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      POKEMON_SEASONS.forEach((sec) => {
+        const count = sec.id === 'all' ? POKEMON_LIST.length : POKEMON_LIST.filter((p) => p.season === sec.id).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'season-pill';
+        btn.dataset.season = sec.id;
+        btn.setAttribute('role', 'tab');
+        btn.innerHTML = `<span>${sec.short}</span><span class="s-cnt">${count}</span>`;
+        bindTap(btn, () => {
+          this.unlockAudioOnce();
+          this.sound.tap();
+          this.selectedSeason = sec.id;
+          this.save.season = sec.id;
+          writeSave(this.save);
+          this.renderHome();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
     preloadSprites() {
-      POKEMON_LIST.forEach((p) => {
+      const pool = this.getSeasonPool(this.selectedSeason).slice(0, 20);
+      pool.forEach((p) => {
         const img = new Image();
         img.src = `sprites/${p.id}.png`;
       });
     }
 
     unlockAudioOnce() {
-      if (this.audioUnlocked) return;
       this.audioUnlocked = true;
       this.sound.unlock();
+      if (this.state.phase === 'home') {
+        this.sound.setBgmTheme('home');
+      } else if (this.state.phase === 'peek' || this.state.phase === 'playing') {
+        this.sound.setBgmTheme(this.getPlayBgmTheme());
+      }
+    }
+
+    getPlayBgmTheme() {
+      const s = this.state;
+      if (s.mode === 'time') {
+        return s.timeLeftSec <= 15 ? 'hurry' : 'time';
+      }
+      if (s.mode === 'versus' || s.diff === 'hard' || s.diff === 'master') {
+        return 'playB';
+      }
+      return 'playA';
+    }
+
+    clearFx() {
+      const layer = $('fx-layer');
+      if (layer) layer.innerHTML = '';
+      const board = $('card-board');
+      if (board) board.classList.remove('board-kick');
+    }
+
+    pulseEl(el, cls = 'hud-pop', ms = 340) {
+      if (!el) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), ms);
     }
 
     bindUI() {
-      document.addEventListener('pointerdown', () => this.unlockAudioOnce(), { passive: true });
-      document.addEventListener('touchstart', () => this.unlockAudioOnce(), { passive: true });
+      document.addEventListener('touchend', () => this.unlockAudioOnce(), { passive: true });
+      document.addEventListener('pointerup', () => this.unlockAudioOnce(), { passive: true });
+      document.addEventListener('click', () => this.unlockAudioOnce(), { passive: true });
 
       document.querySelectorAll('.mode-tab').forEach((btn) => {
         bindTap(btn, () => {
@@ -188,10 +261,23 @@
         this.startGame(this.selectedMode, this.selectedDiff);
       });
 
+      const toggleBgm = () => {
+        this.save.bgmMuted = !this.save.bgmMuted;
+        this.sound.setBgmMuted(this.save.bgmMuted);
+        if (!this.save.bgmMuted) {
+          this.unlockAudioOnce();
+        }
+        writeSave(this.save);
+        this.syncSoundButtons();
+        if (!this.save.muted) this.sound.tap();
+      };
+      bindTap($('btn-home-bgm'), toggleBgm);
+      bindTap($('btn-play-bgm'), toggleBgm);
+
       const toggleMute = () => {
-        this.unlockAudioOnce();
         this.save.muted = !this.save.muted;
         this.sound.setMuted(this.save.muted);
+        this.unlockAudioOnce();
         writeSave(this.save);
         this.syncSoundButtons();
         if (!this.save.muted) this.sound.tap();
@@ -245,20 +331,50 @@
 
       document.addEventListener('visibilitychange', () => {
         this.state.paused = document.hidden;
+        if (document.hidden) {
+          this.sound.sleep();
+        } else {
+          this.sound.wake();
+        }
+      });
+      window.addEventListener('pagehide', () => this.sound.sleep());
+      window.addEventListener('pageshow', () => {
+        if (!document.hidden) this.sound.wake();
       });
     }
 
     syncSoundButtons() {
-      const icon = this.save.muted ? '🔇' : '🔊';
-      $('btn-home-sound').textContent = icon;
-      $('btn-play-sound').textContent = icon;
+      const sfxOff = this.save.muted;
+      const bgmOff = this.save.bgmMuted;
+
+      const sfxIcon = sfxOff ? '🔇' : '🔊';
+      [$('btn-home-sound'), $('btn-play-sound')].forEach((btn) => {
+        if (!btn) return;
+        btn.textContent = sfxIcon;
+        btn.classList.toggle('is-off', sfxOff);
+        btn.setAttribute('aria-pressed', sfxOff ? 'false' : 'true');
+      });
+
+      [$('btn-home-bgm'), $('btn-play-bgm')].forEach((btn) => {
+        if (!btn) return;
+        btn.classList.toggle('is-off', bgmOff);
+        btn.setAttribute('aria-pressed', bgmOff ? 'false' : 'true');
+      });
     }
 
     renderHome() {
       $('home-dex-count').textContent = String(this.save.caught.length);
+      const totalEl = $('home-dex-total');
+      if (totalEl) totalEl.textContent = String(POKEMON_LIST.length);
 
       document.querySelectorAll('.mode-tab').forEach((btn) => {
         const active = btn.dataset.mode === this.selectedMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+
+      document.querySelectorAll('#season-tabs .season-pill').forEach((btn) => {
+        const active = btn.dataset.season === this.selectedSeason;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
       });
@@ -293,11 +409,13 @@
 
     goHome() {
       this.clearAllTimers();
+      this.clearFx();
       this.state.phase = 'home';
       $('modal-result').classList.add('hidden');
       $('screen-play').classList.add('hidden');
       $('screen-home').classList.remove('hidden');
       this.renderHome();
+      this.sound.setBgmTheme('home');
     }
 
     clearAllTimers() {
@@ -320,9 +438,10 @@
     }
 
     pickPokemon(pairCount) {
+      const pool = this.getSeasonPool(this.selectedSeason);
       const caughtSet = new Set(this.save.caught);
-      const uncaught = shuffle(POKEMON_LIST.filter((p) => !caughtSet.has(p.id)));
-      const caught = shuffle(POKEMON_LIST.filter((p) => caughtSet.has(p.id)));
+      const uncaught = shuffle(pool.filter((p) => !caughtSet.has(p.id)));
+      const caught = shuffle(pool.filter((p) => caughtSet.has(p.id)));
       const wantNew = Math.min(uncaught.length, Math.max(2, Math.ceil(pairCount * 0.6)));
       const picked = uncaught.slice(0, wantNew);
       const restPool = shuffle([...uncaught.slice(wantNew), ...caught]);
@@ -334,6 +453,7 @@
 
     startGame(mode, diffId) {
       this.clearAllTimers();
+      this.clearFx();
       const cfg = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
 
       const chosen = this.pickPokemon(cfg.pairs);
@@ -381,6 +501,7 @@
 
       this.buildBoard(cfg);
       this.updateHUD();
+      this.sound.setBgmTheme(this.getPlayBgmTheme());
       this.startPreGamePeek(cfg.peekMs);
     }
 
@@ -495,6 +616,9 @@
 
         if (this.state.mode === 'time') {
           this.state.timeLeftSec = Math.max(0, this.state.timeLeftSec - 1);
+          if (this.state.timeLeftSec <= 15 && this.state.timeLeftSec > 0 && this.sound.bgmTheme !== 'hurry') {
+            this.sound.setBgmTheme('hurry');
+          }
           if (this.state.timeLeftSec <= 10 && this.state.timeLeftSec > 0) {
             this.sound.tick();
           }
@@ -654,35 +778,55 @@
         else s.p2Score += 1;
       }
 
+      let isNewDex = false;
+      if (!this.save.caught.includes(c1.id)) {
+        this.save.caught.push(c1.id);
+        s.newlyCaught.push(c1);
+        isNewDex = true;
+        writeSave(this.save);
+      }
+
+      const matchedCombo = s.combo;
+      const matchedTurn = s.turn;
       [i1, i2].forEach((i) => {
         const el = this.cardEls[i];
         el.classList.remove('is-hint', 'is-mismatch');
-        el.classList.add('is-matched', 'just-matched');
+        el.classList.add('is-matched');
         if (ownerClass) el.classList.add(ownerClass);
-        setTimeout(() => {
-          if (this.state !== s) return;
+      });
+
+      setTimeout(() => {
+        if (this.state !== s) return;
+        [i1, i2].forEach((i) => this.cardEls[i].classList.add('just-matched'));
+        this.spawnMatchImpact(i1, i2, c1, gained, isNewDex, ownerClass, matchedCombo, matchedTurn);
+        this.sound.match(matchedCombo, isNewDex);
+      }, 220);
+
+      setTimeout(() => {
+        if (this.state !== s) return;
+        [i1, i2].forEach((i) => {
+          const el = this.cardEls[i];
           el.classList.remove('just-matched');
           el.classList.add('is-vanishing');
-        }, 380);
-        setTimeout(() => {
-          if (this.state !== s) return;
+        });
+      }, 620);
+
+      setTimeout(() => {
+        if (this.state !== s) return;
+        [i1, i2].forEach((i) => {
+          const el = this.cardEls[i];
           el.classList.remove('is-vanishing');
           el.classList.add('is-vanished');
           el.setAttribute('aria-hidden', 'true');
           el.tabIndex = -1;
-        }, 680);
-      });
-
-      if (!this.save.caught.includes(c1.id)) {
-        this.save.caught.push(c1.id);
-        s.newlyCaught.push(c1);
-        writeSave(this.save);
-      }
-
-      this.sound.match(s.combo);
+        });
+      }, 900);
 
       if (s.mode === 'time') {
         s.timeLeftSec += 3;
+        if (s.timeLeftSec > 15 && this.sound.bgmTheme === 'hurry') {
+          this.sound.setBgmTheme('time');
+        }
         const pt = $('pill-time');
         pt.classList.add('time-bonus');
         setTimeout(() => pt.classList.remove('time-bonus'), 450);
@@ -698,14 +842,203 @@
 
       this.updateHUD();
 
+      if (s.mode === 'versus') {
+        this.pulseEl($(s.turn === 1 ? 'vs-p1' : 'vs-p2'));
+      } else {
+        this.pulseEl(document.querySelector('.score-pill'));
+        this.pulseEl($('hud-pairs').parentElement);
+      }
+
       if (s.matchedPairs >= s.totalPairs) {
         s.phase = 'ended';
         this.clearAllTimers();
         setTimeout(() => {
           if (this.state !== s) return;
           this.finishGame(true);
-        }, 720);
+        }, 980);
       }
+    }
+
+    spawnMatchImpact(i1, i2, poke, gained, isNewDex, ownerClass, combo, turn) {
+      const layer = $('fx-layer');
+      const el1 = this.cardEls[i1];
+      const el2 = this.cardEls[i2];
+      if (!layer || !el1 || !el2) return;
+
+      const s = this.state;
+      const r1 = el1.getBoundingClientRect();
+      const r2 = el2.getBoundingClientRect();
+      if (r1.width <= 0 || r2.width <= 0) return;
+
+      const x1 = r1.left + r1.width * 0.5;
+      const y1 = r1.top + r1.height * 0.5;
+      const x2 = r2.left + r2.width * 0.5;
+      const y2 = r2.top + r2.height * 0.5;
+
+      const typeInfo = POKEMON_TYPES[poke.type] || POKEMON_TYPES.normal;
+      const fxColor =
+        s.mode === 'versus'
+          ? turn === 1
+            ? '#ff5252'
+            : '#40c4ff'
+          : typeInfo.color;
+      const palette = ['#ffe44d', fxColor, '#ffffff', typeInfo.border || '#ffd43b'];
+      const frag = document.createDocumentFragment();
+      const cleanup = [];
+
+      const register = (node, ms) => {
+        frag.appendChild(node);
+        cleanup.push([node, ms]);
+      };
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 8) {
+        const beam = document.createElement('span');
+        beam.className = 'fx-beam';
+        beam.style.left = `${x1}px`;
+        beam.style.top = `${y1}px`;
+        beam.style.width = `${dist}px`;
+        beam.style.setProperty('--fx-angle', `${Math.atan2(dy, dx)}rad`);
+        beam.style.setProperty('--fx-color', fxColor);
+        register(beam, 460);
+      }
+
+      const cardSpan = Math.min(r1.width, r1.height);
+      const sparkCount = Math.min(16, 10 + combo * 2);
+      const shapes = ['fx-star', 'fx-star', 'fx-gem', 'fx-dot'];
+
+      [
+        [x1, y1],
+        [x2, y2],
+      ].forEach(([cx, cy]) => {
+        const outerRing = document.createElement('span');
+        outerRing.className = 'fx-ring';
+        outerRing.style.left = `${cx}px`;
+        outerRing.style.top = `${cy}px`;
+        outerRing.style.setProperty('--fx-size', `${Math.round(cardSpan * 0.96)}px`);
+        outerRing.style.setProperty('--fx-color', fxColor);
+        register(outerRing, 520);
+
+        const innerRing = document.createElement('span');
+        innerRing.className = 'fx-ring fx-ring-inner';
+        innerRing.style.left = `${cx}px`;
+        innerRing.style.top = `${cy}px`;
+        innerRing.style.setProperty('--fx-size', `${Math.round(cardSpan * 0.64)}px`);
+        register(innerRing, 460);
+
+        for (let k = 0; k < sparkCount; k++) {
+          const sp = document.createElement('span');
+          const shape = shapes[k % shapes.length];
+          sp.className = `fx-spark ${shape}`;
+          const angle = (Math.PI * 2 * k) / sparkCount + (Math.random() - 0.5) * 0.34;
+          const radius = cardSpan * (0.9 + Math.random() * 0.72);
+          const endX = Math.cos(angle) * radius;
+          const endY = Math.sin(angle) * radius;
+          const rot = Math.round((Math.random() - 0.5) * 260);
+          const size = shape === 'fx-star' ? 18 + Math.random() * 9 : 11 + Math.random() * 6;
+          const dur = 0.5 + Math.random() * 0.2;
+
+          sp.style.left = `${cx}px`;
+          sp.style.top = `${cy}px`;
+          sp.style.setProperty('--mx', `${(endX * 0.54).toFixed(1)}px`);
+          sp.style.setProperty('--my', `${(endY * 0.54).toFixed(1)}px`);
+          sp.style.setProperty('--dx', `${endX.toFixed(1)}px`);
+          sp.style.setProperty('--dy', `${endY.toFixed(1)}px`);
+          sp.style.setProperty('--mrot', `${Math.round(rot * 0.45)}deg`);
+          sp.style.setProperty('--rot', `${rot}deg`);
+          sp.style.setProperty('--sp-size', `${size.toFixed(1)}px`);
+          sp.style.setProperty('--sp-color', palette[k % palette.length]);
+          sp.style.setProperty('--sp-dur', `${dur.toFixed(2)}s`);
+          register(sp, Math.round(dur * 1000) + 60);
+        }
+      });
+
+      const vw = window.innerWidth || 402;
+      const vh = window.innerHeight || 874;
+      const midX = Math.max(92, Math.min(vw - 92, (x1 + x2) * 0.5));
+      const midY = Math.max(88, Math.min(vh - 96, Math.min(y1, y2) - 4));
+
+      const callout = document.createElement('div');
+      callout.className = 'fx-callout';
+      callout.style.left = `${midX}px`;
+      callout.style.top = `${midY}px`;
+      callout.style.setProperty('--fx-color', fxColor);
+
+      if (s.mode === 'versus') {
+        callout.classList.add(turn === 1 ? 'is-p1' : 'is-p2');
+        callout.textContent = `${turn === 1 ? '🔴 1P' : '🔵 2P'} ${poke.name} GET!`;
+      } else if (combo >= 2) {
+        callout.classList.add('is-combo');
+        const bonus = s.mode === 'time' ? ' · +3초' : '';
+        callout.textContent = `🔥 ${combo}콤보! +${gained}${bonus}`;
+      } else if (isNewDex) {
+        callout.textContent = `📖 NEW! ${poke.name} +${gained}`;
+      } else {
+        const bonus = s.mode === 'time' ? ' · +3초' : '';
+        callout.textContent = `✨ ${poke.name}! +${gained}${bonus}`;
+      }
+      register(callout, 880);
+
+      if (combo >= 2) {
+        const flash = document.createElement('div');
+        flash.className = 'fx-combo-flash';
+        register(flash, 520);
+      }
+      if (combo >= 3) {
+        this.pulseEl($('card-board'), 'board-kick', 240);
+      }
+
+      layer.appendChild(frag);
+      cleanup.forEach(([node, ms]) => {
+        setTimeout(() => {
+          if (node.parentNode) node.remove();
+        }, ms);
+      });
+
+      setTimeout(() => {
+        if (this.state !== s) return;
+        const capFrag = document.createDocumentFragment();
+        const capCleanup = [];
+        [
+          [x1, y1],
+          [x2, y2],
+        ].forEach(([cx, cy]) => {
+          const ball = document.createElement('span');
+          ball.className = `fx-catch-ball${ownerClass ? ' ' + ownerClass : ''}`;
+          ball.style.left = `${cx}px`;
+          ball.style.top = `${cy}px`;
+          capFrag.appendChild(ball);
+          capCleanup.push([ball, 480]);
+
+          [-36, 0, 36].forEach((spread, idx) => {
+            const st = document.createElement('span');
+            st.className = 'fx-spark fx-star';
+            const endY = idx === 1 ? -48 : -36;
+            st.style.left = `${cx}px`;
+            st.style.top = `${cy}px`;
+            st.style.setProperty('--mx', `${(spread * 0.55).toFixed(1)}px`);
+            st.style.setProperty('--my', `${(endY * 0.55).toFixed(1)}px`);
+            st.style.setProperty('--dx', `${spread}px`);
+            st.style.setProperty('--dy', `${endY}px`);
+            st.style.setProperty('--mrot', `${spread * 2}deg`);
+            st.style.setProperty('--rot', `${spread * 4}deg`);
+            st.style.setProperty('--sp-size', '18px');
+            st.style.setProperty('--sp-color', '#ffe44d');
+            st.style.setProperty('--sp-dur', '0.46s');
+            capFrag.appendChild(st);
+            capCleanup.push([st, 500]);
+          });
+        });
+        layer.appendChild(capFrag);
+        this.sound.capturePop();
+        capCleanup.forEach(([node, ms]) => {
+          setTimeout(() => {
+            if (node.parentNode) node.remove();
+          }, ms);
+        });
+      }, 400);
     }
 
     onMismatch(i1, i2) {
@@ -970,25 +1303,61 @@
     }
 
     openDex() {
+      this.dexSeason = this.selectedSeason || 'all';
+      this.renderDex();
+      $('modal-dex').classList.remove('hidden');
+    }
+
+    renderDex() {
       const caughtSet = new Set(this.save.caught);
-      $('dex-modal-count').textContent = String(caughtSet.size);
+      const list =
+        this.dexSeason === 'all'
+          ? POKEMON_LIST
+          : POKEMON_LIST.filter((p) => p.season === this.dexSeason);
+      const caughtInView = list.filter((p) => caughtSet.has(p.id)).length;
+
+      $('dex-modal-count').textContent = String(caughtInView);
+      const totalEl = $('dex-modal-total');
+      if (totalEl) totalEl.textContent = String(list.length);
+
+      const tabsEl = $('dex-season-tabs');
+      if (tabsEl) {
+        tabsEl.innerHTML = '';
+        POKEMON_SEASONS.forEach((sec) => {
+          const secList = sec.id === 'all' ? POKEMON_LIST : POKEMON_LIST.filter((p) => p.season === sec.id);
+          const secCaught = secList.filter((p) => caughtSet.has(p.id)).length;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `season-pill${sec.id === this.dexSeason ? ' active' : ''}`;
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', sec.id === this.dexSeason ? 'true' : 'false');
+          btn.innerHTML = `<span>${sec.short}</span><span class="s-cnt">${secCaught}/${secList.length}</span>`;
+          bindTap(btn, () => {
+            this.sound.tap();
+            this.dexSeason = sec.id;
+            this.renderDex();
+          });
+          tabsEl.appendChild(btn);
+        });
+      }
 
       const grid = $('dex-grid');
-      grid.innerHTML = POKEMON_LIST.map((p) => {
-        const unlocked = caughtSet.has(p.id);
-        const t = POKEMON_TYPES[p.type] || POKEMON_TYPES.normal;
-        return `
-          <div class="dex-item ${unlocked ? '' : 'locked'}"
-               style="--type-color:${t.color};--type-border:${t.border};">
-            <span class="dex-num">#${String(p.id).padStart(3, '0')}</span>
-            <img src="sprites/${p.id}.png" alt="${unlocked ? p.name : '미발견'}" loading="lazy" />
-            <div class="dex-item-name">${unlocked ? p.name : '???'}</div>
-            <span class="dex-item-type">${unlocked ? t.ko : '미발견'}</span>
-          </div>
-        `;
-      }).join('');
-
-      $('modal-dex').classList.remove('hidden');
+      grid.scrollTop = 0;
+      grid.innerHTML = list
+        .map((p) => {
+          const unlocked = caughtSet.has(p.id);
+          const t = POKEMON_TYPES[p.type] || POKEMON_TYPES.normal;
+          return `
+            <div class="dex-item ${unlocked ? '' : 'locked'}"
+                 style="--type-color:${t.color};--type-border:${t.border};">
+              <span class="dex-num">#${String(p.id).padStart(3, '0')}</span>
+              <img src="sprites/${p.id}.png" alt="${unlocked ? p.name : '미발견'}" loading="lazy" />
+              <div class="dex-item-name">${unlocked ? p.name : '???'}</div>
+              <span class="dex-item-type">${unlocked ? t.ko : '미발견'}</span>
+            </div>
+          `;
+        })
+        .join('');
     }
   }
 

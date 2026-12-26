@@ -27,9 +27,14 @@
       <header class="home-top">
         <button id="btn-open-dex" class="dex-pill" type="button" aria-label="포켓몬 도감 열기">
           <span class="dex-icon" aria-hidden="true">📖</span>
-          <span>도감 <strong id="home-dex-count">0</strong>/36</span>
+          <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">100</span></span>
         </button>
-        <button id="btn-home-sound" class="icon-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+        <div class="home-top-right">
+          <button id="btn-home-bgm" class="icon-btn" type="button" aria-label="배경음악 켜기/끄기">
+            <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+          </button>
+          <button id="btn-home-sound" class="icon-btn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
+        </div>
       </header>
 
       <div class="home-hero">
@@ -59,6 +64,10 @@
           </button>
         </div>
         <p id="mode-desc" class="mode-desc">적은 시도로 짝을 맞춰 별 3개와 최고 기록에 도전해요!</p>
+      </div>
+
+      <div class="season-section">
+        <div id="season-tabs" class="season-tabs" role="tablist" aria-label="포켓몬 시즌 팩"></div>
       </div>
 
       <div class="diff-grid" role="radiogroup" aria-label="난이도 선택">
@@ -145,7 +154,10 @@
         </div>
 
         <div class="hud-right">
-          <button id="btn-play-sound" class="icon-btn hud-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+          <button id="btn-play-bgm" class="icon-btn hud-btn" type="button" aria-label="배경음악 켜기/끄기">
+            <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+          </button>
+          <button id="btn-play-sound" class="icon-btn hud-btn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
           <button id="btn-restart" class="icon-btn hud-btn" type="button" aria-label="다시 시작">↻</button>
         </div>
       </header>
@@ -187,6 +199,8 @@
       </footer>
     </section>
   </div>
+
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
   <div id="modal-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
     <div class="modal-card result-card">
@@ -243,10 +257,11 @@
       <div class="dex-header">
         <div>
           <h2 id="dex-title" class="dex-title">포켓몬 도감</h2>
-          <p class="dex-sub">카드를 맞춰 잡은 포켓몬이 모여요 (<strong id="dex-modal-count">0</strong>/36)</p>
+          <p class="dex-sub">카드를 맞춰 잡은 포켓몬이 모여요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">100</span>)</p>
         </div>
         <button id="btn-close-dex" class="icon-btn dex-close" type="button" aria-label="도감 닫기">✕</button>
       </div>
+      <div id="dex-season-tabs" class="dex-season-tabs" role="tablist" aria-label="도감 시즌 필터"></div>
       <div id="dex-grid" class="dex-grid"></div>
     </div>
   </div>
