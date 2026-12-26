@@ -10,106 +10,111 @@
 
   const TRACKS = {
     home: {
-      style: 'lullaby',
+      style: 'guitar',
       stepsPerBar: 16,
-      bpm: 96,
-      key: 0,
-      gain: 0.34,
+      bpm: 100,
+      key: 7,
+      baseHz: 261.63,
+      gain: 0.40,
       song: parseSong(
-        [0, 3, 4, 0, 5, 1, 4, 0],
+        [0, 4, 5, 2, 3, 0, 1, 4],
         [
-          '2 . 4 . 5 . 4 .',
-          '3 . 5 . 7 . 5 .',
-          '4 . 2 . 1 . 4 .',
-          '2 . . . . . . .',
-          '5 . 7 . 9 . 7 .',
-          '8 . 5 . 3 . 5 .',
-          '6 . 4 . 2 . 4 .',
-          '7 . . . 4 . . .',
+          '4 . 7 . 9 . 7 .',
+          '6 . 4 . 2 . . .',
+          '5 . 7 . 8 . 7 .',
+          '6 . 4 . . . . .',
+          '5 . 8 . 10 . 8 .',
+          '7 . 4 . 7 . . .',
+          '8 . 7 5 6 . 8 .',
+          '7 . . . . . . .',
         ]
       ),
     },
 
     playA: {
-      style: 'picnic',
+      style: 'pajama',
       stepsPerBar: 16,
-      bpm: 124,
-      key: 3,
-      gain: 0.35,
+      bpm: 126,
+      key: 5,
+      baseHz: 261.63,
+      gain: 0.50,
       song: parseSong(
-        [0, 5, 3, 4, 0, 5, 1, 4],
+        [0, 3, 4, 0, 5, 1, 4, 0],
         [
-          '4 4 7 . 5 4 2 .',
-          '5 5 9 . 7 5 4 .',
-          '3 5 7 . 8 7 5 .',
-          '6 . 4 . 6 . 8 .',
           '7 7 9 . 7 5 4 .',
-          '5 7 9 . 10 9 7 .',
-          '8 . 5 3 5 . 8 .',
-          '6 4 6 8 7 . . .',
+          '8 8 10 . 8 7 5 .',
+          '6 . 8 . 9 . 8 6',
+          '7 . 4 7 7 . . .',
+          '9 9 12 . 10 9 7 .',
+          '8 8 10 . 8 7 5 .',
+          '6 . 8 6 4 . 6 .',
+          '7 . 9 . 7 . . .',
         ]
       ),
     },
 
     playB: {
-      style: 'march',
+      style: 'usagi',
       stepsPerBar: 16,
-      bpm: 132,
-      key: 5,
-      gain: 0.34,
+      bpm: 134,
+      key: 10,
+      baseHz: 261.63,
+      gain: 0.54,
       song: parseSong(
         [0, 4, 5, 3, 0, 3, 4, 0],
         [
-          '0 0 2 4 7 . 5 .',
-          '6 . 4 2 4 . . .',
-          '5 5 7 9 7 . 5 .',
+          '4 7 9 7 4 . 7 .',
+          '6 8 10 8 6 . 4 .',
+          '5 7 9 7 5 . 7 9',
           '8 . 7 5 3 . 5 .',
-          '7 4 2 4 7 . 9 .',
-          '10 . 8 7 8 . 5 .',
-          '6 6 8 6 4 . 6 .',
-          '7 . 4 . 7 . . .',
+          '4 7 9 11 9 . 7 4',
+          '5 8 10 8 5 . 8 .',
+          '6 8 9 8 6 4 6 8',
+          '7 . 7 9 7 . . .',
         ]
       ),
     },
 
     time: {
-      style: 'rush',
+      style: 'scurry',
       stepsPerBar: 16,
-      bpm: 140,
-      key: 2,
-      gain: 0.35,
+      bpm: 142,
+      key: 0,
+      baseHz: 523.25,
+      gain: 0.44,
       song: parseSong(
-        [0, 3, 4, 5, 1, 4, 2, 4],
+        [0, 5, 3, 4, 0, 1, 4, 0],
         [
-          '7 9 7 4 2 4 7 .',
-          '8 10 8 5 3 5 8 .',
-          '6 8 6 4 6 . 8 .',
-          '9 . 7 5 7 . . .',
-          '8 8 10 8 5 3 5 .',
-          '6 6 8 6 4 2 4 .',
-          '9 7 6 4 6 7 9 .',
-          '8 . 9 . 11 . . .',
+          '4 2 0 2 4 5 7 .',
+          '5 4 2 4 5 7 9 .',
+          '8 7 5 3 5 7 8 .',
+          '6 4 6 8 6 . 4 .',
+          '7 4 2 4 7 9 11 .',
+          '10 8 5 3 5 8 10 .',
+          '8 6 4 6 8 9 8 6',
+          '7 . 9 . 7 . . .',
         ]
       ),
     },
 
     hurry: {
-      style: 'rushHurry',
+      style: 'scurryHurry',
       stepsPerBar: 16,
-      bpm: 156,
-      key: 3,
-      gain: 0.37,
+      bpm: 158,
+      key: 1,
+      baseHz: 523.25,
+      gain: 0.46,
       song: parseSong(
-        [0, 3, 4, 5, 1, 4, 2, 4],
+        [0, 5, 3, 4, 0, 1, 4, 0],
         [
-          '7 9 7 4 2 4 7 .',
-          '8 10 8 5 3 5 8 .',
-          '6 8 6 4 6 . 8 .',
-          '9 . 7 5 7 . . .',
-          '8 8 10 8 5 3 5 .',
-          '6 6 8 6 4 2 4 .',
-          '9 7 6 4 6 7 9 .',
-          '8 . 9 . 11 . . .',
+          '4 2 0 2 4 5 7 .',
+          '5 4 2 4 5 7 9 .',
+          '8 7 5 3 5 7 8 .',
+          '6 4 6 8 6 . 4 .',
+          '7 4 2 4 7 9 11 .',
+          '10 8 5 3 5 8 10 .',
+          '8 6 4 6 8 9 8 6',
+          '7 . 9 . 7 . . .',
         ]
       ),
     },
@@ -134,6 +139,7 @@
 
       this.lastUnlock = null;
       this.rebuilt = 0;
+      this.tickAlt = false;
     }
 
     setMuted(m) {
@@ -178,7 +184,7 @@
           comp.connect(this.ctx.destination);
 
           this.sfxBus = this.ctx.createGain();
-          this.sfxBus.gain.value = 1.45;
+          this.sfxBus.gain.value = 1.48;
           this.sfxBus.connect(this.master);
 
           this.musicBus = this.ctx.createGain();
@@ -260,7 +266,7 @@
       } catch (e) {}
     }
 
-    duckMusic(depth = 0.45, sec = 0.44) {
+    duckMusic(depth = 0.42, sec = 0.48) {
       if (!this.ctx || !this.musicBus || this.bgmMuted || !this.bgmTimer) return;
       try {
         const track = TRACKS[this.bgmTheme] || TRACKS.playA;
@@ -272,7 +278,7 @@
       } catch (e) {}
     }
 
-    tone(freq, dur, type = 'triangle', vol = 0.14, delay = 0, freqEnd = null, opts = null) {
+    tone(freq, dur, type = 'sine', vol = 0.14, delay = 0, freqEnd = null, opts = null) {
       const isBgm = Boolean(opts && opts.isBgm);
       if (!isBgm && this.muted) return;
       if (isBgm && this.bgmMuted) return;
@@ -289,7 +295,7 @@
           osc.frequency.exponentialRampToValueAtTime(Math.max(32, freqEnd), now + dur);
         }
 
-        const attack = (opts && opts.attack) || 0.009;
+        const attack = (opts && opts.attack) || 0.008;
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.linearRampToValueAtTime(vol, now + attack);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
@@ -299,6 +305,7 @@
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
           lp.frequency.setValueAtTime(opts.lp, now);
+          if (opts.lpEnd) lp.frequency.exponentialRampToValueAtTime(Math.max(200, opts.lpEnd), now + dur);
           osc.connect(lp);
           lastNode = lp;
         }
@@ -336,32 +343,34 @@
     }
 
 
-    playToyPiano(freq, len, at, vol = 0.24) {
-      this.tone(freq, len * 0.9, 'sine', vol, 0, null, { at, isBgm: true, attack: 0.003 });
-      this.tone(freq * 2.01, len * 0.38, 'triangle', vol * 0.34, 0, null, { at, isBgm: true, attack: 0.002 });
-      this.tone(freq * 4, len * 0.14, 'sine', vol * 0.12, 0, null, { at, isBgm: true, attack: 0.002 });
+    playNylonGuitar(freq, len, at, vol = 0.14) {
+      this.tone(freq, len, 'triangle', vol, 0, null, { at, isBgm: true, attack: 0.005, lp: 1850, lpEnd: 650 });
+      this.tone(freq * 2, len * 0.38, 'sine', vol * 0.34, 0, null, { at, isBgm: true, attack: 0.004 });
     }
 
-    playUkeStrum(chord, key, at, len, vol = 0.085) {
-      [0, 2, 4].forEach((n, idx) => {
-        this.tone(this.pitch(chord + n, key, -1), len, 'triangle', vol, 0, null, {
-          at: at + idx * 0.016,
-          isBgm: true,
-          attack: 0.004,
-          lp: 2200,
-        });
-      });
+    playRecorder(freq, len, at, vol = 0.24) {
+      this.tone(freq, len, 'sine', vol, 0, null, { at, isBgm: true, attack: 0.028 });
+      this.tone(freq * 2, len * 0.72, 'sine', vol * 0.16, 0, null, { at, isBgm: true, attack: 0.032 });
     }
 
-    playXylo(freq, len, at, vol = 0.26) {
-      this.tone(freq, Math.min(len, 0.22), 'sine', vol, 0, null, { at, isBgm: true, attack: 0.002 });
-      this.tone(freq * 3, Math.min(len * 0.3, 0.07), 'sine', vol * 0.28, 0, null, { at, isBgm: true, attack: 0.002 });
+    playMarimba(freq, len, at, vol = 0.27) {
+      this.tone(freq, Math.min(len, 0.24), 'sine', vol, 0, null, { at, isBgm: true, attack: 0.002 });
+      this.tone(freq * 4, Math.min(len * 0.22, 0.06), 'sine', vol * 0.22, 0, null, { at, isBgm: true, attack: 0.002 });
     }
 
-    playGlock(freq, len, at, vol = 0.24) {
-      this.tone(freq, len * 0.85, 'sine', vol, 0, null, { at, isBgm: true, attack: 0.002 });
-      this.tone(freq * 2, len * 0.45, 'sine', vol * 0.36, 0, null, { at, isBgm: true, attack: 0.002 });
-      this.tone(freq * 2.75, len * 0.18, 'sine', vol * 0.1, 0, null, { at, isBgm: true, attack: 0.002 });
+    playMelodica(freq, len, at, vol = 0.18) {
+      this.tone(freq, len, 'sawtooth', vol * 0.55, 0, null, { at, isBgm: true, attack: 0.015, lp: 2100 });
+      this.tone(freq, len * 0.95, 'triangle', vol * 0.72, 0, null, { at, isBgm: true, attack: 0.014 });
+    }
+
+    playClap(at, vol = 0.075, isBgm = true) {
+      this.noise(0.035, { at, filter: 'bandpass', freq: 1850, q: 1.1, volume: vol, isBgm });
+      this.noise(0.055, { at: at + 0.011, filter: 'bandpass', freq: 2300, q: 1.0, volume: vol * 0.85, isBgm });
+    }
+
+    playPizz(freq, len, at, vol = 0.22) {
+      this.tone(freq, Math.min(len, 0.16), 'triangle', vol, 0, null, { at, isBgm: true, attack: 0.003, lp: 2600, lpEnd: 900 });
+      this.tone(freq * 2, Math.min(len * 0.35, 0.07), 'sine', vol * 0.26, 0, null, { at, isBgm: true, attack: 0.002 });
     }
 
     setBgmTheme(theme) {
@@ -457,10 +466,11 @@
       }
     }
 
-    pitch(degree, key, octave = 0) {
+    pitch(degree, track, octave = 0) {
       const oct = Math.floor(degree / 7);
       const idx = degree - oct * 7;
-      return 523.25 * Math.pow(2, (SCALE[idx] + key) / 12 + oct + octave);
+      const base = track.baseHz || 261.63;
+      return base * Math.pow(2, (SCALE[idx] + track.key) / 12 + oct + octave);
     }
 
     scheduleBgmStep(track, at) {
@@ -469,185 +479,196 @@
       const bar = Math.floor(this.bgmStep / spb) % track.song.bars.length;
       const chord = track.song.chords[bar];
       const eighth = 60 / track.bpm / 2;
-      const key = track.key;
       const line = track.song.bars[bar];
 
-      if (track.style === 'lullaby') {
+      if (track.style === 'guitar') {
         if (s % 2 === 0) {
           const i = s / 2;
           if (line[i] != null) {
             let hold = 1;
             while (i + hold < line.length && line[i + hold] == null && hold < 4) hold += 1;
-            this.playToyPiano(this.pitch(line[i], key, 0), eighth * (hold + 0.5), at, 0.25);
+            this.playRecorder(this.pitch(line[i], track, 0), eighth * (hold + 0.35), at, 0.24);
           }
         }
-        if (s === 0 || s === 8) {
-          this.playUkeStrum(chord, key, at, eighth * 2.2, 0.078);
-        }
-        if (s === 0) {
-          this.tone(this.pitch(chord, key, -2), eighth * 2.8, 'sine', 0.14, 0, null, { at, isBgm: true, attack: 0.015 });
+        const pick = [0, 4, 7, 4, 2, 4, 7, 4];
+        if (s % 2 === 0) {
+          const deg = chord + pick[s / 2];
+          this.playNylonGuitar(this.pitch(deg, track, -1), eighth * 1.45, at, s === 0 || s === 8 ? 0.16 : 0.11);
         }
         return;
       }
 
-      if (track.style === 'picnic') {
+      if (track.style === 'pajama') {
         if (s % 2 === 0) {
           const i = s / 2;
           if (line[i] != null) {
             let hold = 1;
             while (i + hold < line.length && line[i + hold] == null && hold < 3) hold += 1;
-            const f = this.pitch(line[i], key, 0);
-            this.playXylo(f, eighth * (hold + 0.2), at, 0.27);
-            this.playToyPiano(f, eighth * 0.65, at, 0.09);
-          }
-        }
-        if (s === 4 || s === 10 || s === 12) {
-          this.playUkeStrum(chord, key, at, eighth * 0.75, 0.085);
-        }
-        if (s === 0 || s === 8) {
-          const bf = this.pitch(s === 8 ? chord + 4 : chord, key, -2);
-          this.tone(bf, eighth * 1.1, 'sine', 0.17, 0, null, { at, isBgm: true, attack: 0.005 });
-          this.tone(bf * 2, eighth * 0.8, 'triangle', 0.07, 0, null, { at, isBgm: true, attack: 0.005, lp: 1100 });
-        }
-        if (s === 4 || s === 12) {
-          this.tone(740, 0.032, 'sine', 0.08, 0, 1120, { at, isBgm: true, attack: 0.002 });
-        }
-        if (s % 4 === 2) {
-          this.noise(0.025, { at, filter: 'highpass', freq: 7800, q: 0.8, volume: 0.03, isBgm: true });
-        }
-        return;
-      }
-
-      if (track.style === 'march') {
-        if (s % 2 === 0) {
-          const i = s / 2;
-          if (line[i] != null) {
-            let hold = 1;
-            while (i + hold < line.length && line[i + hold] == null && hold < 3) hold += 1;
-            this.playGlock(this.pitch(line[i], key, 0), eighth * (hold + 0.2), at, 0.25);
+            const f = this.pitch(line[i], track, 0);
+            this.playMarimba(f, eighth * (hold + 0.15), at, 0.27);
+            if (hold >= 2) this.playRecorder(f * 2, eighth * 0.9, at, 0.085);
           }
         }
         if (s === 2 || s === 6 || s === 10 || s === 14) {
-          this.playUkeStrum(chord, key, at, eighth * 0.55, 0.078);
-        }
-        if (s === 0 || s === 4 || s === 8 || s === 12) {
-          const deg = s === 4 || s === 12 ? chord + 4 : chord;
-          const bf = this.pitch(deg, key, -2);
-          this.tone(bf, eighth * 0.72, 'triangle', 0.16, 0, null, { at, isBgm: true, attack: 0.004 });
+          [0, 2, 4].forEach((n, idx) => {
+            this.playNylonGuitar(this.pitch(chord + n, track, -1), eighth * 0.72, at + idx * 0.014, 0.078);
+          });
         }
         if (s === 0 || s === 8) {
-          this.tone(170, 0.08, 'sine', 0.16, 0, 58, { at, isBgm: true, attack: 0.003 });
+          const bf = this.pitch(s === 8 ? chord + 4 : chord, track, -1) * 0.5;
+          this.tone(bf, eighth * 0.95, 'sine', 0.18, 0, null, { at, isBgm: true, attack: 0.005 });
         }
-        if (s === 4 || s === 12 || s === 14) {
-          this.noise(0.055, { at, filter: 'bandpass', freq: 2900, q: 1.2, volume: s === 14 ? 0.035 : 0.06, isBgm: true });
+        if (s === 4 || s === 12) {
+          this.playClap(at, 0.072, true);
+        }
+        if (s % 4 === 2) {
+          this.noise(0.032, { at, filter: 'highpass', freq: 7400, q: 0.8, volume: 0.034, isBgm: true });
         }
         return;
       }
 
-      const hurry = track.style === 'rushHurry';
+      if (track.style === 'usagi') {
+        if (s % 2 === 0) {
+          const i = s / 2;
+          if (line[i] != null) {
+            let hold = 1;
+            while (i + hold < line.length && line[i + hold] == null && hold < 3) hold += 1;
+            this.playMelodica(this.pitch(line[i], track, 0), eighth * (hold + 0.18), at, 0.19);
+          }
+        }
+        if (s % 4 === 2) {
+          [0, 2, 4].forEach((n) => {
+            this.playPizz(this.pitch(chord + n, track, -1), eighth * 0.55, at, 0.068);
+          });
+        }
+        if (s === 0 || s === 4 || s === 8 || s === 12) {
+          const deg = s === 4 || s === 12 ? chord + 4 : chord;
+          this.tone(this.pitch(deg, track, -1) * 0.5, eighth * 0.75, 'triangle', 0.16, 0, null, { at, isBgm: true, attack: 0.004, lp: 900 });
+        }
+        if (s === 4 || s === 12) {
+          this.playClap(at, 0.07, true);
+        }
+        if (s === 0 || s === 10) {
+          this.tone(240, 0.06, 'sine', 0.14, 0, 82, { at, isBgm: true, attack: 0.003 });
+        }
+        return;
+      }
+
+      const hurry = track.style === 'scurryHurry';
       if (s % 2 === 0) {
         const i = s / 2;
         if (line[i] != null) {
-          const f = this.pitch(line[i], key, 0);
-          this.playXylo(f, eighth * 0.9, at, 0.27);
-          if (hurry) this.playGlock(f, eighth * 0.65, at, 0.12);
+          const f = this.pitch(line[i], track, 0);
+          this.playPizz(f, eighth * 0.85, at, 0.23);
+          this.playMarimba(f, eighth * 0.75, at, 0.18);
+          if (hurry) this.playRecorder(f, eighth * 0.55, at, 0.11);
         }
       }
-      const arp = [0, 2, 4, 2];
+      const scurryArp = [0, 4, 2, 4];
       if (hurry || s % 2 === 1) {
-        this.tone(this.pitch(chord + arp[s % 4], key, -1), eighth * 0.42, 'triangle', 0.08, 0, null, {
-          at,
-          isBgm: true,
-          attack: 0.003,
-        });
+        this.playPizz(this.pitch(chord + scurryArp[s % 4], track, -1), eighth * 0.45, at, 0.085);
       }
-      if (s === 0 || s === 4 || s === 8 || s === 12) {
-        this.tone(this.pitch(chord, key, -2), eighth * 0.65, 'triangle', 0.16, 0, null, { at, isBgm: true, attack: 0.003 });
-        this.tone(175, 0.07, 'sine', 0.15, 0, 56, { at, isBgm: true, attack: 0.003 });
+      if (s % 4 === 0) {
+        this.tone(this.pitch(chord, track, -2), eighth * 0.65, 'sine', 0.16, 0, null, { at, isBgm: true, attack: 0.003 });
+      }
+      if (s === 4 || s === 12) {
+        this.playClap(at, 0.068, true);
       }
       if (s % 2 === 1) {
-        this.noise(0.024, { at, filter: 'highpass', freq: 7600, q: 0.8, volume: hurry ? 0.048 : 0.032, isBgm: true });
+        this.noise(0.022, { at, filter: 'highpass', freq: 7600, q: 0.8, volume: hurry ? 0.048 : 0.032, isBgm: true });
       }
     }
 
 
+    tap() {
+      this.tone(480, 0.048, 'sine', 0.11, 0, 790, { attack: 0.003 });
+    }
+
     flip() {
-      this.tone(420, 0.07, 'sine', 0.15, 0, 680);
+      this.tone(330, 0.075, 'sine', 0.16, 0, 680, { attack: 0.004 });
+      this.tone(680, 0.045, 'sine', 0.07, 0.045, 860, { attack: 0.003 });
     }
 
     close() {
-      this.tone(350, 0.055, 'sine', 0.08, 0, 240);
+      this.tone(420, 0.055, 'sine', 0.085, 0, 250, { attack: 0.003 });
     }
 
     match(combo = 1, isNewDex = false) {
-      this.duckMusic(combo >= 3 ? 0.35 : 0.45, 0.46);
+      this.duckMusic(combo >= 3 ? 0.34 : 0.44, 0.5);
 
       const semitones = Math.min(combo - 1, 7) * 2;
       const mul = Math.pow(2, semitones / 12);
       const base = 587.33 * mul;
 
-      this.tone(310, 0.06, 'sine', 0.18, 0, 680, { attack: 0.004 });
-      this.tone(base, 0.11, 'sine', 0.19, 0.015);
-      this.tone(base * 1.25, 0.13, 'triangle', 0.18, 0.07);
-      this.tone(base * 1.5, 0.2, 'sine', 0.18, 0.13);
+      this.tone(420, 0.068, 'sine', 0.19, 0, 960, { attack: 0.003 });
+      if (this.ctx) this.playClap(this.ctx.currentTime + 0.02, 0.085, false);
+
+      this.tone(base, 0.12, 'sine', 0.18, 0.025);
+      this.tone(base * 1.25, 0.14, 'sine', 0.18, 0.08);
+      this.tone(base * 1.5, 0.22, 'sine', 0.18, 0.14);
+      this.tone(base * 3, 0.14, 'sine', 0.07, 0.14);
 
       if (combo >= 2) {
-        this.tone(base * 2, 0.24, 'sine', 0.17, 0.185);
-        this.tone(base * 2.5, 0.22, 'sine', 0.11, 0.235);
+        this.tone(base * 2, 0.26, 'sine', 0.16, 0.195);
+        this.tone(base * 2.5, 0.22, 'sine', 0.11, 0.245);
       }
       if (combo >= 3 || isNewDex) {
-        this.tone(base * 3, 0.26, 'sine', 0.11, 0.27);
+        this.tone(base * 3, 0.24, 'sine', 0.11, 0.28);
+        this.tone(base * 3.75, 0.22, 'sine', 0.08, 0.33);
       }
     }
 
     capturePop() {
-      this.tone(660, 0.085, 'sine', 0.1, 0, 1320, { attack: 0.004 });
+      this.tone(520, 0.055, 'sine', 0.13, 0, 1240, { attack: 0.003 });
+      this.tone(1567.98, 0.14, 'sine', 0.1, 0.035);
+      this.tone(2093.0, 0.16, 'sine', 0.08, 0.07);
     }
 
     mismatch() {
-      this.tone(290, 0.095, 'sine', 0.11, 0, 210);
-      this.tone(220, 0.11, 'sine', 0.09, 0.085, 175);
+      this.tone(390, 0.075, 'sine', 0.12, 0, 310, { attack: 0.004 });
+      this.tone(310, 0.095, 'sine', 0.11, 0.085, 240, { attack: 0.004 });
     }
 
     sparkle() {
-      this.duckMusic(0.58, 0.35);
-      const notes = [783.99, 987.77, 1174.66, 1567.98];
-      notes.forEach((n, i) => this.tone(n, 0.12, 'sine', 0.12, i * 0.052));
+      this.duckMusic(0.55, 0.42);
+      const notes = [783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+      notes.forEach((n, i) => this.tone(n, 0.14, 'sine', 0.11, i * 0.044));
     }
 
     tick() {
-      this.tone(980, 0.045, 'sine', 0.09, 0);
-    }
-
-    tap() {
-      this.tone(580, 0.045, 'sine', 0.085, 0, 760);
+      this.tickAlt = !this.tickAlt;
+      const f = this.tickAlt ? 940 : 740;
+      this.tone(f, 0.038, 'triangle', 0.12, 0, f * 0.72, { attack: 0.002 });
     }
 
     win() {
       this.stopBgm();
       const seq = [
-        [587.33, 0.11, 0.00],
-        [739.99, 0.11, 0.10],
-        [880.0,  0.11, 0.20],
-        [1174.66, 0.25, 0.31],
-        [987.77, 0.10, 0.49],
-        [1174.66, 0.42, 0.60],
+        [587.33, 0.10, 0.00],
+        [739.99, 0.10, 0.09],
+        [880.0,  0.10, 0.18],
+        [1174.66, 0.22, 0.27],
+        [987.77, 0.09, 0.45],
+        [1174.66, 0.42, 0.56],
       ];
       seq.forEach(([f, d, t]) => {
-        this.tone(f, d, 'sine', 0.2, t);
-        this.tone(f * 2, d * 0.45, 'sine', 0.08, t);
+        this.tone(f, d, 'sine', 0.19, t);
+        this.tone(f * 2, d * 0.45, 'sine', 0.09, t);
       });
+      if (this.ctx) {
+        [0.27, 0.45, 0.56].forEach((t) => this.playClap(this.ctx.currentTime + t, 0.09, false));
+      }
     }
 
     fail() {
       this.stopBgm();
       const seq = [
-        [440.0, 0.16, 0.00],
-        [392.0, 0.16, 0.16],
-        [349.23, 0.18, 0.32],
-        [293.66, 0.36, 0.50],
+        [493.88, 0.14, 0.00, 440],
+        [440.0,  0.14, 0.15, 392],
+        [392.0,  0.16, 0.30, 349],
+        [329.63, 0.34, 0.47, 293],
       ];
-      seq.forEach(([f, d, t]) => this.tone(f, d, 'sine', 0.15, t));
+      seq.forEach(([f, d, t, end]) => this.tone(f, d, 'sine', 0.14, t, end));
     }
   }
 

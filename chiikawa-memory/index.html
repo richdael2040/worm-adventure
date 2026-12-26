@@ -28,10 +28,13 @@
   <div class="app-shell">
     <section id="screen-home" class="screen screen-home" aria-label="메인 화면">
       <header class="home-top">
-        <button id="btn-open-dex" class="dex-pill" type="button" aria-label="치이카와 앨범 열기">
-          <span class="dex-icon" aria-hidden="true">🎀</span>
-          <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">36</span></span>
-        </button>
+        <div class="home-top-left">
+          <button id="btn-open-dex" class="dex-pill" type="button" aria-label="치이카와 앨범 열기">
+            <span class="dex-icon" aria-hidden="true">🎀</span>
+            <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">36</span></span>
+          </button>
+          <a class="switch-pill" href="../pokemon-memory/index.html" aria-label="포켓몬 메모리 카드로 이동">⚡ 포켓몬</a>
+        </div>
         <div class="home-top-right">
           <button id="btn-home-bgm" class="icon-btn" type="button" aria-label="배경음악 켜기/끄기">
             <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
