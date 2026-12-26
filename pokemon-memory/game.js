@@ -659,7 +659,18 @@
         el.classList.remove('is-hint', 'is-mismatch');
         el.classList.add('is-matched', 'just-matched');
         if (ownerClass) el.classList.add(ownerClass);
-        setTimeout(() => el.classList.remove('just-matched'), 480);
+        setTimeout(() => {
+          if (this.state !== s) return;
+          el.classList.remove('just-matched');
+          el.classList.add('is-vanishing');
+        }, 380);
+        setTimeout(() => {
+          if (this.state !== s) return;
+          el.classList.remove('is-vanishing');
+          el.classList.add('is-vanished');
+          el.setAttribute('aria-hidden', 'true');
+          el.tabIndex = -1;
+        }, 680);
       });
 
       if (!this.save.caught.includes(c1.id)) {
@@ -690,7 +701,10 @@
       if (s.matchedPairs >= s.totalPairs) {
         s.phase = 'ended';
         this.clearAllTimers();
-        setTimeout(() => this.finishGame(true), 460);
+        setTimeout(() => {
+          if (this.state !== s) return;
+          this.finishGame(true);
+        }, 720);
       }
     }
 

@@ -1039,13 +1039,33 @@ button > * {
 }
 
 .card.just-matched .card-inner {
-  animation: matchPop 0.42s cubic-bezier(0.22, 1.45, 0.36, 1);
+  animation: matchPop 0.36s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
 @keyframes matchPop {
   0%   { transform: scale(1); }
-  45%  { transform: scale(1.07); }
+  45%  { transform: scale(1.08); }
   100% { transform: scale(1); }
+}
+
+.card.is-vanishing {
+  pointer-events: none;
+}
+
+.card.is-vanishing .card-inner {
+  animation: cardVanish 0.28s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes cardVanish {
+  0%   { transform: scale(1); opacity: 1; }
+  30%  { transform: scale(1.07); opacity: 0.95; }
+  100% { transform: scale(0.25); opacity: 0; }
+}
+
+.card.is-vanished {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .card.is-mismatch .card-inner {
