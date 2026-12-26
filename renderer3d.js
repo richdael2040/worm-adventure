@@ -35,11 +35,14 @@
     return geo.clone().applyMatrix4(m);
   }
 
-  const FONT_NUM = '"Arial Black", "Archivo Black", "Jua", Impact, sans-serif';
-  const FONT_KO = '"Jua", "Arial Black", "Archivo Black", sans-serif';
+  const FONT_NUM = '"Exo 2", "Jua", "Arial Black", sans-serif';
+  const FONT_KO = '"Jua", "Exo 2", "Arial Black", sans-serif';
   const NUMBER_TEXT = /^(Lv|\+)?[\d,]+$/;
   const NUMBER_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '+', 'Lv'];
-  const JAW_HINGE = { y: 0.06, z: -0.42 };
+  const JAW_HINGE = { y: 0.04, z: -0.5 };
+  const CROWN_AT = { y: 0.5, z: -0.62 };
+  const MODELS = global.WormGame.models;
+  const MAX_PLATES = 38;
 
   function starPath(ctx, x, y, r, points, inner) {
     ctx.beginPath();
@@ -121,6 +124,12 @@
         parent.add(this.outline);
       }
       this.end();
+    }
+
+    shape(pair) {
+      if (this.mesh.geometry === pair.geo) return;
+      this.mesh.geometry = pair.geo;
+      if (this.outline) this.outline.geometry = pair.line;
     }
 
     begin() {
@@ -234,23 +243,24 @@
       this.geo.floor = bake(this.geo.plane, [0, 0, 0], flatRot);
       this.geo.lane = bake(this.geo.plane, [0, 0, 0.5], flatRot);
       this.geo.orbOutline = bake(this.geo.sphereLow, [0, 0, 0], [0, 0, 0], [1.13, 1.13, 1.13]);
-      const link = new THREE.SphereGeometry(0.5, 14, 10);
-      this.geo.seg = bake(link, [0, 0, 0], [0, 0, 0], [1.16, 0.84, 1.38]);
-      this.geo.segOutline = bake(link, [0, 0, 0], [0, 0, 0], [1.16, 0.84, 1.38], 1.085);
-      const spike = (side, inflate) => bake(this.geo.cone, [0.36 * side, 0.34, -0.05], [-0.55, 0, -0.62 * side], [0.22, 0.52, 0.24], inflate);
-      this.geo.spikes = mergeGeos([spike(-1, 1), spike(1, 1)]);
-      this.geo.spikesOutline = mergeGeos([spike(-1, 1.12), spike(1, 1.12)]);
-      this.headGeos = this.buildHeadGeos();
+      this.segGeos = new Map(); // 몸통 마디 모양. `모양_가시단계` → { geo, line }
+      this.headParts = MODELS.buildHeadParts();
+      this.headLines = {
+        up: MODELS.inflate(this.headParts.skull, 0.05), low: MODELS.inflate(this.headParts.chin, 0.045),
+        horns: this.headParts.horns.map((g) => MODELS.inflate(g, 0.035)),
+        crown: MODELS.inflate(mergeGeos([this.headParts.crown, this.headParts.crownBand]), 0.045)
+      };
 
       this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x16141d, side: THREE.BackSide });
       this.outlineInst = this.outlineMat.clone();
-      this.shieldMat = new THREE.MeshBasicMaterial({ color: 0x4de2ff, transparent: true, opacity: 0.26, depthWrite: false });
+      this.shieldMat = new THREE.MeshBasicMaterial({ color: 0x4de2ff, transparent: true, opacity: 0.17, depthWrite: false });
       this.whiteColor = new THREE.Color(1, 1, 1);
+      this.ballTint = new THREE.Color(1.15, 1.15, 1.15);
       this.toonGradient = this.createToonGradientMap();
       this.matCache = new Map();
       this.texCache = new Map();
 
-      this.plainInstMat = this.toonMat(0xffffff, { mapKey: 'plain_body' });
+      this.plainInstMat = this.toonMat(0xffffff, { map: this.createSnakeSkinTexture('plain', ['#FFFFFF', '#FFFFFF'], '#FFFFFF'), mapKey: 'plain_body' });
       this.targetMat = new THREE.MeshBasicMaterial({ map: this.createTargetTexture(), transparent: true, depthWrite: false });
 
       this.builtStageId = null;
@@ -279,6 +289,10 @@
       this.camTarget = new THREE.Vector3();
       this.lookTarget = new THREE.Vector3();
       this.projVec = new THREE.Vector3();
+      this.axisX = new THREE.Vector3(1, 0, 0);
+      this.axisY = new THREE.Vector3(0, 1, 0);
+      this.leanX = new THREE.Quaternion();
+      this.leanY = new THREE.Quaternion();
       this.smoothZoom = 1.0;
       this.fov = BASE_FOV;
       this.viewR = 34;
@@ -289,6 +303,7 @@
       this.qualityStep = 0;
       this.shadowsOn = true;
       this.punch = 0;
+      this.sentMaps = new WeakSet();
       this.warm = [];
       this.sheet = null;
       this.sheetQueue = null;
@@ -333,79 +348,93 @@
     }
 
     createArenaFloorTexture(world) {
-      const key = `arena_v2_${world.id}`;
+      const key = `arena_v3_${world.id}`;
       if (this.texCache.has(key)) return this.texCache.get(key);
       const THREE = global.THREE;
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 512;
       const ctx = c.getContext('2d');
-
-      ctx.fillStyle = world.groundColor;
+      const base = world.groundColor;
+      const lite = MODELS.mixHex(base, '#FFFFFF', world.dark ? 0.09 : 0.27);
+      const deep = MODELS.mixHex(base, world.floorInk || '#8A5A20', 0.1);
+      ctx.fillStyle = base;
       ctx.fillRect(0, 0, 512, 512);
-
-      if (world.water) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        for (let i = 0; i < 36; i++) {
-          const sx = (i * 89 + 23) % 512;
-          const sy = (i * 137 + 41) % 512;
-          ctx.beginPath();
-          ctx.ellipse(sx, sy, 28 + (i % 4) * 9, 10 + (i % 3) * 4, (i % 5) * 0.4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.032)';
-        for (let i = 0; i < 65; i++) {
-          const sx = (i * 73 + 17) % 512;
-          const sy = (i * 119 + 31) % 512;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 3 + (i % 5) * 1.6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
-        for (let i = 0; i < 35; i++) {
-          const sx = (i * 101 + 43) % 512;
-          const sy = (i * 151 + 19) % 512;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-          ctx.fill();
+      const N = 6;
+      const S = 512 / N;
+      const kind = world.floor || 'diamond';
+      for (let ix = -1; ix <= N; ix++) {
+        for (let iy = -1; iy <= N; iy++) {
+          const x = (ix + 0.5) * S;
+          const y = (iy + 0.5) * S;
+          ctx.save();
+          ctx.translate(x, y);
+          if (kind === 'diamond') {
+            for (const [r, col] of [[0.5, lite], [0.2, base]]) {
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.moveTo(0, -S * r); ctx.lineTo(S * r, 0); ctx.lineTo(0, S * r); ctx.lineTo(-S * r, 0);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else if (kind === 'marks') {
+            ctx.strokeStyle = (ix + iy) % 2 ? lite : deep;
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-9, -5); ctx.lineTo(-3, 5); ctx.moveTo(9, -5); ctx.lineTo(3, 5);
+            ctx.stroke();
+          } else if (kind === 'waves') {
+            ctx.strokeStyle = (ix + iy * 2) % 3 ? lite : deep;
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-26, (ix % 2) * 14);
+            ctx.quadraticCurveTo(-13, -10 + (ix % 2) * 14, 0, (ix % 2) * 14);
+            ctx.quadraticCurveTo(13, 10 + (ix % 2) * 14, 26, (ix % 2) * 14);
+            ctx.stroke();
+          } else if (kind === 'check') {
+            ctx.fillStyle = (ix + iy) % 2 ? lite : base;
+            ctx.fillRect(-S / 2, -S / 2, S + 1, S + 1);
+          } else {
+            ctx.fillStyle = (ix + iy) % 2 ? lite : deep;
+            ctx.beginPath();
+            ctx.arc(0, 0, S * 0.13, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
       }
-
-      ctx.strokeStyle = world.gridLineColor || 'rgba(0, 0, 0, 0.07)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(1.5, 1.5, 509, 509);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(256, 0); ctx.lineTo(256, 512);
-      ctx.moveTo(0, 256); ctx.lineTo(512, 256);
-      ctx.stroke();
-
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
-      if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+      tex.encoding = THREE.sRGBEncoding;
       tex.anisotropy = 8;
       this.texCache.set(key, tex);
       return tex;
     }
 
-    createSnakeSkinTexture(pattern, colors) {
-      const key = `skin_${pattern}_${colors.join('_')}`;
+    createSnakeSkinTexture(pattern, colors, spikeColor = '#FFFFFF') {
+      const key = `skin_${pattern}_${colors.join('_')}_${spikeColor}`;
       if (this.texCache.has(key)) return this.texCache.get(key);
-      const THREE = global.THREE;
-      const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 128;
-      const ctx = c.getContext('2d');
+      const [shape] = MODELS.bodyOf(pattern);
+      const c = MODELS.paintSkin((ctx) => this.paintPattern(ctx, pattern, colors), colors, spikeColor, {
+        gem: ['spiky', 'rainbow', 'angel', 'scales', 'plain'].includes(pattern), full: shape === 'bead' || shape === 'tube'
+      });
+      const tex = new global.THREE.CanvasTexture(c);
+      tex.encoding = global.THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      this.texCache.set(key, tex);
+      return tex;
+    }
 
+    paintPattern(ctx, pattern, colors) {
       const c0 = colors[0] || '#E82348';
       const c1 = colors[1] || '#FFFFFF';
       const c2 = colors[2] || c1;
-
       ctx.fillStyle = c0;
       ctx.fillRect(0, 0, 128, 128);
-
       if (pattern === 'diamond') {
         ctx.fillStyle = c1;
         for (let row = -1; row < 4; row++) {
@@ -503,6 +532,49 @@
         for (let y = 8; y < 128; y += 22) {
           ctx.fillRect(8, y, 112, 9);
         }
+      } else if (pattern === 'spiky' || pattern === 'rainbow' || pattern === 'plain') {
+      } else if (pattern === 'cane') {
+        ctx.fillStyle = c1;
+        for (let i = -2; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64 + 32, 0); ctx.lineTo(i * 64 + 96, 128); ctx.lineTo(i * 64 + 64, 128);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (pattern === 'beach') {
+        colors.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect((i * 128) / colors.length, 0, 128 / colors.length + 1, 128);
+        });
+      } else if (pattern === 'python') {
+        for (let row = 0; row < 4; row++) {
+          for (let col = -1; col < 4; col++) {
+            const x = col * 43 + (row % 2) * 21;
+            const y = row * 32 + 16;
+            for (const [k, fill] of [[1, c1], [0.62, c0], [0.3, c1]]) {
+              ctx.fillStyle = fill;
+              ctx.beginPath();
+              ctx.ellipse(x, y, 17 * k, 13 * k, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      } else if (pattern === 'cow') {
+        ctx.fillStyle = c1;
+        for (const [x, y, w, h, a] of [[26, 30, 24, 15, 0.4], [88, 22, 18, 13, -0.5], [58, 74, 22, 17, 0.9], [112, 84, 17, 21, 0.2], [18, 104, 19, 14, -0.7], [78, 118, 15, 10, 0.3]]) {
+          ctx.beginPath();
+          ctx.ellipse(x, y, w, h, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (pattern === 'sprinkle') {
+        for (let i = 0; i < 16; i++) {
+          ctx.save();
+          ctx.translate((i * 37 + 12) % 128, (i * 53 + 14) % 128);
+          ctx.rotate(i * 1.3);
+          ctx.fillStyle = ['#35D6E8', '#FFB020', '#8A35E8', '#FF2FA8'][i % 4];
+          ctx.fillRect(-9, -4, 18, 8);
+          ctx.restore();
+        }
       } else if (pattern === 'angel') {
         const grd = ctx.createLinearGradient(0, 0, 128, 128);
         grd.addColorStop(0, c0);
@@ -510,7 +582,7 @@
         grd.addColorStop(1, c2);
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, 128, 128);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(0, 64); ctx.lineTo(64, 24); ctx.lineTo(128, 64);
@@ -527,11 +599,6 @@
           ctx.fill();
         }
       }
-
-      const tex = new THREE.CanvasTexture(c);
-      if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-      this.texCache.set(key, tex);
-      return tex;
     }
 
     createOrbTexture(kind) {
@@ -585,60 +652,65 @@
       return tex;
     }
 
+    createBallTexture(kind) {
+      return this.canvasTexture(`ball_${kind}`, 128, (ctx) => {
+        const [body, seam, glow] = kind === 'orange' ? ['#FF8A1F', '#7A2E08', '#FFB25C'] : ['#A6E01B', '#F6FFE0', '#C8F54A'];
+        ctx.fillStyle = body;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 128, 44);
+        ctx.strokeStyle = seam;
+        ctx.lineWidth = 7;
+        for (const dx of [-128, 0, 128]) {
+          ctx.beginPath();
+          for (let x = 0; x <= 128; x += 4) ctx.lineTo(x + dx, 60 + Math.sin((x / 64) * Math.PI) * 34);
+          ctx.stroke();
+        }
+      });
+    }
+
     createSplatterTexture(variant) {
-      const THREE = global.THREE;
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 256;
       const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, 256, 256);
-
+      let seed = 91 + variant * 577;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 256, 256);
       ctx.fillStyle = '#FFFFFF';
-      const cx = 128;
-      const cy = 128;
-
-      const blobCount = 7 + variant * 2;
+      ctx.translate(128, 128);
+      const pts = [];
+      const arms = 11 + variant * 2;
+      for (let i = 0; i < arms; i++) {
+        const a = (i / arms) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
+        const reach = 60 + rnd() * 50;
+        const wide = 0.07 + rnd() * 0.07;
+        const root = 44 + rnd() * 10;
+        pts.push([a - wide * 2.4, root], [a - wide * 0.8, reach * 0.86], [a, reach], [a + wide * 0.8, reach * 0.86], [a + wide * 2.4, root]);
+        if (rnd() > 0.35) {
+          const d = reach + 7 + rnd() * 9;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * d, Math.sin(a) * d, 4 + rnd() * 6, 3 + rnd() * 4, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      const at = ([a, d]) => [Math.cos(a) * d, Math.sin(a) * d];
+      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const P = pts.map(at);
       ctx.beginPath();
-      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+      ctx.moveTo(...mid(P[P.length - 1], P[0]));
+      P.forEach((p, i) => ctx.quadraticCurveTo(...p, ...mid(p, P[(i + 1) % P.length])));
+      ctx.closePath();
       ctx.fill();
-      for (let i = 0; i < blobCount; i++) {
-        const a = (i / blobCount) * Math.PI * 2 + variant * 0.7;
-        const dist = 22 + ((i * 19 + variant * 13) % 24);
-        const r = 20 + ((i * 11 + variant * 7) % 18);
+      for (let i = 0; i < 12; i++) {
+        const a = rnd() * Math.PI * 2;
+        const d = 84 + rnd() * 38;
         ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, r, 0, Math.PI * 2);
+        ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 2 + rnd() * 4.5, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      const fingers = 5 + variant;
-      for (let f = 0; f < fingers; f++) {
-        const a = (f / fingers) * Math.PI * 2 + variant * 1.15;
-        const reach = 64 + ((f * 23 + variant * 11) % 28);
-        const tipR = 9 + ((f * 7) % 8);
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 10 + (f % 3) * 4;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
-        ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach, tipR, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      for (let d = 0; d < 11; d++) {
-        const a = (d / 11) * Math.PI * 2 + variant * 0.55;
-        const dist = 84 + ((d * 29 + variant * 17) % 30);
-        const dr = 4.5 + ((d * 9) % 8);
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, dr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      const tex = new THREE.CanvasTexture(c);
-      return tex;
+      return new global.THREE.CanvasTexture(c);
     }
 
     createLilyPadTexture() {
@@ -797,23 +869,21 @@
       c.width = 256;
       c.height = 256;
       const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(128, 128, 16, 128, 128, 124);
-      g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      g.addColorStop(0.35, 'rgba(255, 248, 195, 0.72)');
-      g.addColorStop(0.68, 'rgba(130, 238, 255, 0.32)');
-      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      const g = ctx.createRadialGradient(128, 128, 14, 128, 128, 120);
+      g.addColorStop(0, 'rgba(255, 255, 230, 0.95)');
+      g.addColorStop(0.4, 'rgba(255, 246, 120, 0.7)');
+      g.addColorStop(1, 'rgba(255, 240, 90, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-      for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = 'rgba(255, 244, 120, 0.7)';
+      for (let i = 0; i < 9; i++) {
         ctx.save();
         ctx.translate(128, 128);
-        ctx.rotate((i / 10) * Math.PI * 2);
+        ctx.rotate((i / 9) * Math.PI * 2 + (i % 2) * 0.2);
         ctx.beginPath();
-        ctx.moveTo(0, -14);
-        ctx.lineTo(118, 0);
-        ctx.lineTo(0, 14);
+        ctx.moveTo(40, -5);
+        ctx.lineTo(126 - (i % 3) * 14, 0);
+        ctx.lineTo(40, 5);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -1206,7 +1276,7 @@
       this.decorType = world.decorType;
       this.decorSeed = stage.id * 7919;
       this.decorKey = '';
-      this.decorBatch = new InstBatch(this.stageGroup, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createDecorTexture(world.decorType), ...flat }), 420);
+      this.decorBatch = new InstBatch(this.stageGroup, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createDecorTexture(world.decorType), opacity: 0.38, ...flat }), 420);
 
       this.zoneMeshes = [0, 1, 2, 3].map(() => {
         const m = new THREE.Mesh(this.geo.floor, new THREE.MeshBasicMaterial({ ...flat }));
@@ -1222,7 +1292,7 @@
       this.padBatch.end();
 
       for (let i = 0; i < 42; i++) {
-        const m = new THREE.Mesh(this.geo.floor, new THREE.MeshBasicMaterial({ map: this.splatterTextures[i % 3], opacity: 0, ...flat }));
+        const m = new THREE.Mesh(this.geo.floor, new THREE.MeshBasicMaterial({ alphaMap: this.splatterTextures[i % 3], opacity: 0, ...flat }));
         m.position.y = 0.05 + (i % 5) * 0.003;
         m.visible = false;
         this.splatterGroup.add(m);
@@ -1239,7 +1309,7 @@
 
       const orbOpts = { outlineGeo: this.geo.orbOutline, outlineMat: this.outlineInst, castShadow: true };
       this.foodBatches = {
-        pellet: new InstBatch(this.dynamicGroup, this.geo.pellet, this.toonMat(0xffffff, { mapKey: 'inst' }), 560, { colored: true, outlineGeo: this.geo.orbOutline, outlineMat: this.outlineInst })
+        pellet: new InstBatch(this.dynamicGroup, this.geo.pellet, this.toonMat(0xffffff, { map: this.createBallTexture(world.ball || 'lime'), mapKey: `ball_${world.ball || 'lime'}` }), 560, { colored: true, outlineGeo: this.geo.orbOutline, outlineMat: this.outlineInst })
       };
       for (const kind of SWIRLS) {
         this.foodBatches[kind] = new InstBatch(this.dynamicGroup, this.geo.sphereLow, this.toonMat(0xffffff, { map: this.createOrbTexture(kind), mapKey: kind }), 260, orbOpts);
@@ -1261,7 +1331,7 @@
       this.decorKey = key;
       const type = this.decorType;
       const base = { lily: 6.6, snow: 7, clouds: 9, lava: 8, sakura: 4.4, crystal: 5, candy: 5, dune: 7.5, grass: 4.6, ripple: 6, sunflower: 5.2, bubble: 6, mushroom: 5, maple: 5.4, star: 6, doodle: 6, footprint: 5.4, lemon: 5, neon: 6, planet: 7 }[type];
-      const chance = { lily: 0.72, clouds: 0.62, lava: 0.6, candy: 0.6, crystal: 0.6, sunflower: 0.62, mushroom: 0.6, lemon: 0.55, planet: 0.42, doodle: 0.6, neon: 0.55 }[type] || 0.82;
+      const chance = { lily: 0.72, clouds: 0.62, lava: 0.6, candy: 0.6, crystal: 0.6, sunflower: 0.62, mushroom: 0.6, lemon: 0.55, planet: 0.42, doodle: 0.6, neon: 0.55 }[type] || 0.6;
       const limit = this.arenaR - 6;
       this.decorBatch.begin();
       for (let ix = cx - span; ix <= cx + span; ix++) {
@@ -1272,7 +1342,7 @@
             h ^= h >>> 16;
             return (h >>> 0) / 4294967296;
           };
-          if (rnd() > chance) continue;
+          if (rnd() > chance * 0.4) continue;
           const x = (ix + rnd()) * CELL;
           const z = (iz + rnd()) * CELL;
           if (Math.hypot(x, z) > limit) continue;
@@ -1283,52 +1353,38 @@
       this.decorBatch.end();
     }
 
-    buildHeadGeos() {
-      const G = this.geo;
-      const parts = { upSkin: [], upLine: [], white: [], roof: [], eye: [], pupil: [], fin: [], crown: [], crownLine: [], wing: [], gum: [], lowSkin: [], lowLine: [], tongue: [], throat: [], lick: [], lowTeeth: [] };
-      const add = (key, line, thick, ...args) => {
-        parts[key].push(bake(...args));
-        if (line) parts[line].push(bake(...args, thick));
-      };
-      add('upSkin', 'upLine', 1.09, G.sphere, [0, 0.26, 0.1], [0, 0, 0], [1.24, 0.78, 1.54]);
-      add('upSkin', 'upLine', 1.09, G.sphere, [0, 0.22, 0.85], [0, 0, 0], [0.96, 0.56, 1.15]);
-      add('gum', null, 1, G.sphereLow, [0, -0.02, 0.6], [0, 0, 0], [1.06, 0.3, 1.66]);
-      add('roof', null, 1, G.sphereLow, [0, -0.08, 0.6], [0, 0, 0], [0.88, 0.28, 1.44]);
-      for (let i = -3; i <= 3; i++) {
-        const a = i * 0.42;
-        const fang = Math.abs(i) === 2 ? 1.45 : 1;
-        add('white', null, 1, G.cone, [Math.sin(a) * 0.44, -0.2 - (fang - 1) * 0.1, 0.62 + Math.cos(a) * 0.66], [Math.PI, 0, 0], [0.15 * fang, 0.28 * fang, 0.15 * fang]);
+    segGeo(shape, spikes) {
+      const key = `${shape}_${spikes}`;
+      if (!this.segGeos.has(key)) {
+        const geo = MODELS.buildSegment(shape, spikes);
+        this.segGeos.set(key, { geo, line: MODELS.inflate(geo, 0.05) });
       }
-      for (const s of [-1, 1]) {
-        add('eye', 'upLine', 1.12, G.sphereLow, [0.44 * s, 0.44, 0.34], [0, 0.18 * s, 0], [0.32, 0.26, 0.42]);
-        add('pupil', null, 1, G.sphereLow, [0.466 * s, 0.48, 0.44], [0, 0, 0], [0.18, 0.2, 0.24]);
-        add('white', null, 1, G.sphereLow, [0.43 * s, 0.56, 0.46], [0, 0, 0], [0.08, 0.08, 0.08]);
-        add('fin', 'upLine', 1.12, G.cone, [0.56 * s, 0.4, -0.42], [-0.95, 0, -0.58 * s], [0.36, 1.15, 0.24]);
-        for (let f = 0; f < 3; f++) {
-          add('wing', null, 1, G.cone, [s * (0.96 + f * 0.24), 0.5 - f * 0.03, -0.4 - f * 0.24], [-0.45, 0, -s * (1.2 + f * 0.16)], [0.32, 1.15 - f * 0.2, 0.14]);
-        }
-      }
-      add('crown', 'crownLine', 1.1, G.cyl, [0, 0.62, -0.05], [0, 0, 0], [0.68, 0.24, 0.68]);
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        add('crown', 'crownLine', 1.12, G.cone, [Math.cos(a) * 0.25, 0.87, -0.05 + Math.sin(a) * 0.25], [0, 0, 0], [0.2, 0.38, 0.2]);
-      }
-      add('lowSkin', 'lowLine', 1.08, G.sphere, [0, -0.16, 0.58], [0, 0, 0], [1.14, 0.36, 1.86]);
-      add('tongue', null, 1, G.sphere, [0, -0.07, 0.58], [0, 0, 0], [0.96, 0.26, 1.62]);
-      add('throat', null, 1, G.sphereLow, [0, 0.1, -0.06], [0, 0, 0], [0.84, 0.62, 0.62]);
-      add('lick', null, 1, G.sphereLow, [0, 0.04, 0.62], [0, 0, 0], [0.4, 0.12, 1.02]);
-      for (let i = -3; i <= 3; i++) {
-        const a = i * 0.4;
-        add('lowTeeth', null, 1, G.cone, [Math.sin(a) * 0.45, 0.08, 0.6 + Math.cos(a) * 0.72], [0, 0, 0], [0.12, 0.22, 0.12]);
-      }
-      const out = {};
-      for (const k of Object.keys(parts)) out[k] = mergeGeos(parts[k]).translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
-      return out;
+      return this.segGeos.get(key);
     }
 
-    createDragonSnakeVisual(opts) {
+    headGeo(opts, wings) {
+      const spike = opts.spikeColor || '#FFFFFF';
+      const key = `${opts.hero ? 'me' : opts.pattern}_${opts.hero ? '' : opts.colors[0]}_${spike}_${wings}`;
+      if (!this.headCache.has(key)) {
+        const P = this.headParts;
+        const tip = MODELS.mixHex(spike, '#FFFFFF', 0.55);
+        const skinUp = [{ g: P.skull, skin: true }, { g: P.brow, skin: true }];
+        const skinLow = [{ g: P.chin, skin: true }];
+        const up = [{ g: P.palate, color: '#FF0F22' }, { g: P.teeth, color: '#FFFFFF' }, { g: P.eye, color: '#FFD321' }, { g: P.pupil, color: '#0E0B12' }, { g: P.glint, color: '#FFFFFF' }, { g: P.nose, color: '#3A0A18' }];
+        if (wings) up.push({ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' });
+        const low = [{ g: P.floor, color: '#FF0F22' }, { g: P.lick, color: '#FF7FA6' }, { g: P.lowTeeth, color: '#FFFFFF' }, { g: P.gullet, color: '#B0001A' }];
+        const at = (g) => g.translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
+        this.headCache.set(key, {
+          skinUp: at(MODELS.paintMerge(skinUp)), skinLow: at(MODELS.paintMerge(skinLow)),
+          up: P.horns.map((horn) => at(MODELS.paintMerge([...(opts.hero ? [] : skinUp), ...up, { g: horn, color: spike, tip }]))),
+          low: at(MODELS.paintMerge([...(opts.hero ? [] : skinLow), ...low]))
+        });
+      }
+      return this.headCache.get(key);
+    }
+
+    createDragonSnakeVisual(opts, parent = this.dynamicGroup) {
       const THREE = global.THREE;
-      const H = this.headGeos;
       const g = new THREE.Group();
       const head = new THREE.Group();
       const upperJaw = new THREE.Group();
@@ -1337,72 +1393,63 @@
       lowerJaw.position.set(0, JAW_HINGE.y, JAW_HINGE.z);
       head.rotation.order = 'YXZ';
       head.add(upperJaw, lowerJaw);
-      const add = (parent, geo, mat, shadow = false) => {
+      const add = (to, geo, mat, shadow = false) => {
         const m = new THREE.Mesh(geo, mat);
         m.castShadow = shadow;
-        parent.add(m);
+        to.add(m);
         return m;
       };
-      const pattern = opts.pattern || 'spiky';
-      const skinTex = this.createSnakeSkinTexture(pattern, opts.colors);
-      const bodyMat = this.toonMat(0xffffff, { map: skinTex, mapKey: `s_${pattern}_${opts.colors.join('_')}` });
-      const primaryMat = this.toonMat(opts.colors[0]);
-      const mouthMat = this.toonMat(0xe81730, { emissive: 0x990014, emissiveIntensity: 0.28 });
-      const whiteMat = this.toonMat(0xffffff);
-      const hornMat = this.toonMat(opts.hornColor || '#FFD43B');
-
-      let skinMeshes;
-      let inner = [];
-      const wings = pattern === 'angel' || opts.hasWings;
-      const crown = new THREE.Group();
-      if (opts.hero) {
-        skinMeshes = [add(upperJaw, H.upSkin, primaryMat, true), add(lowerJaw, H.lowSkin, primaryMat)];
-        add(upperJaw, H.roof, mouthMat);
-        add(upperJaw, H.gum, this.toonMat(0xf06bb0));
-        add(upperJaw, H.white, whiteMat);
-        add(upperJaw, H.eye, this.toonMat(0xffe45e));
-        add(upperJaw, H.pupil, this.toonMat(0x14131c));
-        add(upperJaw, H.fin, this.toonMat(opts.spikeColor || '#FFFFFF'));
-        if (wings) add(upperJaw, H.wing, this.toonMat(0xe8f9ff, { emissive: 0x99dcff, emissiveIntensity: 0.28 }));
-        add(lowerJaw, H.tongue, mouthMat);
-        inner = [add(lowerJaw, H.throat, this.toonMat(0x5c0010)), add(lowerJaw, H.lick, this.toonMat(0xff8fb8))];
-        add(lowerJaw, H.lowTeeth, whiteMat);
-      } else {
-        const key = `${opts.colors[0]}_${opts.spikeColor}_${wings}`;
-        if (!this.headCache.has(key)) {
-          const fin = opts.spikeColor || '#FFFFFF';
-          const up = [[H.upSkin, opts.colors[0]], [H.roof, '#F0223A'], [H.white, '#FFFFFF'], [H.eye, '#FFE45E'], [H.pupil, '#14131C'], [H.fin, fin]];
-          if (wings) up.push([H.wing, '#E8F9FF']);
-          this.headCache.set(key, {
-            up: mergeColored(up),
-            low: mergeColored([[H.lowSkin, opts.colors[0]], [H.tongue, '#F0223A'], [H.throat, '#5C0010'], [H.lick, '#FF8FB8'], [H.lowTeeth, '#FFFFFF']])
-          });
-        }
-        const geo = this.headCache.get(key);
-        skinMeshes = [add(upperJaw, geo.up, this.paintMat(), true), add(lowerJaw, geo.low, this.paintMat())];
+      if (!this.jawLines) {
+        const at = (geo) => geo.clone().translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
+        const gold = MODELS.paintMerge([{ g: this.headParts.crown, color: '#FFC91F' }, { g: this.headParts.crownBand, color: '#FFB300' }, { g: this.headParts.crownIn, color: '#D98A00' }]);
+        this.jawLines = { up: this.headLines.horns.map((h) => at(mergeGeos([this.headLines.up, h]))), low: at(this.headLines.low), crown: gold.translate(0, -CROWN_AT.y, -CROWN_AT.z), crownLine: this.headLines.crown.clone().translate(0, -CROWN_AT.y, -CROWN_AT.z) };
       }
-      add(upperJaw, H.upLine, this.outlineMat);
-      add(lowerJaw, H.lowLine, this.outlineMat);
-      add(crown, H.crown, hornMat);
-      add(crown, H.crownLine, this.outlineMat);
+      const pattern = opts.pattern || 'spiky';
+      const [shape, maxEvo] = MODELS.bodyOf(pattern);
+      const wings = pattern === 'angel' || Boolean(opts.hasWings);
+      const map = this.createSnakeSkinTexture(pattern, opts.colors, opts.spikeColor);
+      const mapKey = `s_${pattern}_${opts.colors.join('_')}_${opts.spikeColor}`;
+      const bodyMat = this.toonMat(0xffffff, { map, mapKey });
+      const geo = this.headGeo({ ...opts, pattern }, wings);
+      const paint = (mode) => this.paintMat(mode, map, mapKey);
+      const hero = Boolean(opts.hero);
+      const upMesh = add(upperJaw, geo.up[0], hero ? this.paintMat() : paint('base'), true);
+      const lowMesh = add(lowerJaw, geo.low, hero ? this.paintMat() : paint('base'));
+      const skinMeshes = hero ? [add(upperJaw, geo.skinUp, paint('base'), true), add(lowerJaw, geo.skinLow, paint('base'))] : [upMesh, lowMesh];
+      const upLine = add(upperJaw, this.jawLines.up[0], this.outlineMat);
+      add(lowerJaw, this.jawLines.low, this.outlineMat);
+      const crown = new THREE.Group();
+      add(crown, this.jawLines.crown, this.paintMat(), true);
+      add(crown, this.jawLines.crownLine, this.outlineMat);
+      crown.position.set(0, CROWN_AT.y - JAW_HINGE.y, CROWN_AT.z - JAW_HINGE.z);
       upperJaw.add(crown);
 
       const auraPlane = add(head, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createAuraTexture(), transparent: true, opacity: 0.9, depthWrite: false }));
       auraPlane.position.set(0, 0.08, 0.32);
       auraPlane.visible = false;
       let shieldDome = null;
-      if (opts.hero) {
+      if (hero) {
         shieldDome = add(head, this.geo.sphere, this.shieldMat);
         shieldDome.position.set(0, 0.3, 0.15);
         shieldDome.visible = false;
       }
       g.add(head);
 
-      const body = new InstBatch(g, this.geo.seg, bodyMat, 48, { colored: true, castShadow: true, receiveShadow: true, outlineGeo: this.geo.segOutline, outlineMat: this.outlineInst });
-      const spiky = pattern === 'spiky' || pattern === 'angel' || pattern === 'rainbow';
-      const spikes = spiky ? new InstBatch(g, this.geo.spikes, this.toonMat(opts.spikeColor || '#FFFFFF', { mapKey: 'inst' }), 24, { outlineGeo: this.geo.spikesOutline, outlineMat: this.outlineInst }) : null;
-      this.dynamicGroup.add(g);
-      return { group: g, head, upperJaw, lowerJaw, inner, hero: Boolean(opts.hero), skinMeshes, crown, auraPlane, shieldDome, bodyMat, body, spikes, painted: 'white' };
+      const first = this.segGeo(shape, 0);
+      const body = new InstBatch(g, first.geo, bodyMat, MAX_PLATES, { colored: true, castShadow: true, receiveShadow: true, outlineGeo: first.line, outlineMat: this.outlineInst });
+      parent.add(g);
+      const vis = { group: g, head, upperJaw, lowerJaw, hero, skinMeshes, upMesh, upLine, geo, crown, auraPlane, shieldDome, bodyMat, body, shape, maxEvo, paint, painted: 'white', evo: 0 };
+      return vis;
+    }
+
+    evolve(vis, scale) {
+      const evo = MODELS.evoOf(scale);
+      vis.body.shape(this.segGeo(vis.shape, Math.min(vis.maxEvo, evo)));
+      if (vis.evo === evo) return;
+      vis.evo = evo;
+      const horn = Math.min(evo, Math.max(1, vis.maxEvo));
+      vis.upMesh.geometry = vis.geo.up[horn];
+      vis.upLine.geometry = this.jawLines.up[horn];
     }
 
     createProjectileMesh(proj) {
@@ -1424,12 +1471,12 @@
     }
 
     updateSnakeVisual(vis, data, look) {
-      const { colors, t, rainbow, crown, jaw, aura, shield, frozen, tremble } = look;
+      const { t, rainbow, crown, jaw, aura, shield, frozen, tremble } = look;
       const sc = data.bodyScale || 1.0;
       const swell = data.chompSwell || 0;
       const maw = data.maw || 0;
       const open = Math.max(0, Math.min(1.2, jaw));
-      const puff = data.duel ? 0.3 : 1;
+      const puff = look.duel ? 0.3 : 1;
       const headScale = sc * (1 + swell * 0.6 * puff) * (1 + Math.min(maw, 1.2) * 0.5 * puff) * (tremble ? 1.12 : 1);
       vis.group.visible = true;
       const jitter = tremble ? Math.sin(t * 70) * 0.14 : 0;
@@ -1439,24 +1486,25 @@
       vis.head.visible = true;
       const sideways = Math.cos(data.angle);
       const away = Math.max(0, -Math.sin(data.angle));
-      const show = Math.max(0, open - 0.25);
+      const show = look.duel ? 0 : Math.max(0, open - 0.25);
       vis.head.rotation.y = Math.atan2(Math.cos(data.angle), Math.sin(data.angle)) - (sideways >= 0 ? -1 : 1) * away * show * 0.7;
       vis.head.rotation.z = -sideways * show * 0.75;
 
+      this.evolve(vis, data.evoScale || sc);
+      const shift = Math.floor(t * (look.fast ? 9 : 3));
       let skinMat;
-      if (!vis.hero) skinMat = this.paintMat(frozen ? 'ice' : (tremble ? 'rage' : (look.hot ? 'hot' : 'base')));
-      else if (frozen) skinMat = this.toonMat(0x74e8ff, { emissive: 0x33c2ff, emissiveIntensity: 0.45 });
-      else if (tremble) skinMat = this.toonMat(0xff3b3b, { emissive: 0xff0000, emissiveIntensity: 0.35 });
-      else if (look.hot) skinMat = this.toonMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 });
-      else if (swell > 0.55) skinMat = this.toonMat(colors[0], { emissive: 0xffd0a0, emissiveIntensity: 0.14 });
-      else if (rainbow) skinMat = this.toonMat(RAINBOW[Math.floor(t * 7) % RAINBOW.length]);
-      else skinMat = this.toonMat(colors[0]);
+      if (vis.hero && rainbow) skinMat = this.toonMat(RAINBOW[(600 - (shift % 600)) % RAINBOW.length], { map: this.plainInstMat.map, mapKey: 'plain_head', vertexColors: true });
+      else skinMat = vis.paint(frozen ? 'ice' : (tremble ? 'rage' : (look.hot ? 'hot' : (vis.hero && swell > 0.55 ? 'warm' : 'base'))));
       for (const m of vis.skinMeshes) m.material = skinMat;
 
-      vis.upperJaw.rotation.x = -0.02 - open * (data.duel ? 0.8 : 1.18);
+      vis.upperJaw.rotation.x = -0.02 - open * (look.duel ? 0.8 : 1.18);
       vis.lowerJaw.rotation.x = 0.02 + open * 0.2;
-      for (const m of vis.inner) m.visible = open > 0.12;
       vis.crown.visible = Boolean(crown);
+      if (crown) {
+        const lean = look.lean ?? (look.duel ? 0.5 : 0.62);
+        vis.crown.quaternion.copy(vis.head.quaternion).multiply(vis.upperJaw.quaternion).invert()
+          .multiply(this.leanX.setFromAxisAngle(this.axisX, -lean)).multiply(this.leanY.setFromAxisAngle(this.axisY, vis.head.rotation.y));
+      }
 
       vis.auraPlane.visible = aura > 0.05 || swell > 0.08;
       if (vis.auraPlane.visible) {
@@ -1481,43 +1529,41 @@
       const repaint = paint !== vis.painted || rainbow;
       vis.painted = paint;
       vis.body.begin();
-      if (vis.spikes) vis.spikes.begin();
-      const shift = Math.floor(t * 9);
-      for (let i = 0; i < segs.length && i < 48; i++) {
+      const count = Math.min(segs.length, MAX_PLATES * 2);
+      for (let i = 0; i < count; i += 2) {
         const p = segs[i];
         const prev = i === 0 ? data : segs[i - 1];
-        const frac = i / Math.max(8, segs.length);
-        const taper = frac > 0.72 ? Math.max(0.28, 1 - ((frac - 0.72) / 0.28) * 0.72) : 0.98 - frac * 0.12;
+        const next = segs[i + 1] || p;
+        const frac = i / Math.max(8, count);
+        const taper = frac > 0.66 ? Math.max(0.2, 1 - ((frac - 0.66) / 0.34) * 0.82) : 1;
         let bulge = 1;
         for (const gw of gulps) {
           const dist = i - gw.pos;
           if (Math.abs(dist) < 4.5) bulge += Math.exp(-dist * dist * 0.32) * 0.74 * gw.power;
         }
         const s = sc * taper;
-        const yaw = Math.atan2(prev.x - p.x, prev.z - p.z);
-        const y = 0.36 * s * (1 + (bulge - 1) * 0.4);
+        const yaw = Math.atan2(prev.x - next.x, prev.z - next.z);
+        const y = 0.4 * s * (1 + (bulge - 1) * 0.4);
         const sy = s * (1 + (bulge - 1) * 0.75);
         let color = null;
-        if (repaint) color = paint === 'white' || paint === 'hot' ? this.whiteColor : (paint === 'ice' ? linearColor('#74E8FF') : linearColor(RAINBOW[(i + 600 - shift % 600) % RAINBOW.length]));
-        vis.body.put(p.x, y, p.z, yaw, s * bulge, sy, s, color);
-        if (vis.spikes && i % 2 === 0) vis.spikes.put(p.x, y, p.z, yaw, s * bulge, sy, s);
+        if (repaint) color = paint === 'white' || paint === 'hot' ? this.whiteColor : (paint === 'ice' ? linearColor('#74E8FF') : linearColor(RAINBOW[(i / 2 + 600 - shift % 600) % RAINBOW.length]));
+        vis.body.put(p.x, y, p.z, yaw, s * bulge, sy, sc * (0.66 + 0.34 * taper), color);
       }
       if (repaint && paint !== 'rainbow') {
         const c = paint === 'ice' ? linearColor('#74E8FF') : this.whiteColor;
         const arr = vis.body.mesh.instanceColor.array;
-        for (let i = vis.body.n; i < 48; i++) {
+        for (let i = vis.body.n; i < MAX_PLATES; i++) {
           arr[i * 3] = c.r;
           arr[i * 3 + 1] = c.g;
           arr[i * 3 + 2] = c.b;
         }
       }
       vis.body.end();
-      if (vis.spikes) vis.spikes.end();
     }
 
-    paintMat(mode = 'base') {
-      const [tint, glow, power] = { base: [0xffffff, 0x000000, 0], ice: [0x9ceeff, 0x33c2ff, 0.45], rage: [0xff8a8a, 0xff0000, 0.4], hot: [0xffffff, 0xffffff, 0.75] }[mode];
-      return this.toonMat(tint, { emissive: glow, emissiveIntensity: power, vertexColors: true, mapKey: `paint_${mode}` });
+    paintMat(mode = 'base', map = null, mapKey = '') {
+      const [tint, glow, power] = { base: [0xffffff, 0x000000, 0], warm: [0xffffff, 0xffd0a0, 0.14], ice: [0x9ceeff, 0x33c2ff, 0.45], rage: [0xff8a8a, 0xff0000, 0.4], hot: [0xffffff, 0xffffff, 0.75] }[mode];
+      return this.toonMat(tint, { emissive: glow, emissiveIntensity: power, vertexColors: true, map, mapKey: `paint_${mode}_${mapKey}` });
     }
 
     drawSwallowed(vis, d, t) {
@@ -1532,17 +1578,14 @@
         vis.body.mesh.instanceColor.array.fill(1);
         vis.painted = 'white';
       }
+      vis.body.shape(this.segGeo('bead', 0));
       vis.body.begin();
       for (const b of d.balls) {
         if (b.gone) continue;
-        const s = d.bodyScale * 1.42 * b.s;
-        vis.body.put(b.x, 0.45 * s + b.y, b.z, b.yaw + t * 5, s * 0.96, s * 1.25, s * 0.84, this.whiteColor);
+        const s = d.bodyScale * 1.3 * b.s;
+        vis.body.put(b.x, 0.5 * s + b.y, b.z, b.yaw + t * 5, s, s, s, this.whiteColor);
       }
       vis.body.end();
-      if (vis.spikes) {
-        vis.spikes.begin();
-        vis.spikes.end();
-      }
     }
 
     acquireRivalVisual(rv) {
@@ -1619,10 +1662,10 @@
       this.updateDecor(fx, fz, seeR);
       this.padBatch.mesh.visible = !isBossDuel && !isLobby;
       this.syncFloorMarks(state, t, fx, fz, seeR, isBossDuel || isLobby);
-      this.syncItems(state, t, near, seeR);
+      this.syncItems(state, t, isLobby ? () => false : near, seeR);
 
       for (const rv of state.rivals) {
-        const show = rv.alive && !rv.far && !isBossDuel && near(rv, seeR + 26);
+        const show = rv.alive && !rv.far && !isBossDuel && !isLobby && near(rv, seeR + 26);
         const held = this.rivalVisuals.get(rv.id);
         if (!show) {
           if (held) this.releaseRivalVisual(rv.id);
@@ -1651,16 +1694,15 @@
       }
 
       const b = state.boss && state.boss.alive ? state.boss : state.devours.find((d) => d.boss);
-      if (b && (isBossDuel || near(b, seeR + 48))) {
-        if (!this.bossVisual) {
-          this.bossVisual = this.createDragonSnakeVisual({ colors: b.colors, pattern: b.pattern, spikeColor: b.colors[2], hasWings: b.pattern === 'angel' });
-        }
+      if (b && !isLobby && (isBossDuel || near(b, seeR + 48))) {
+        this.makeBossVisual(b);
         if (b.boss) this.drawSwallowed(this.bossVisual, b, t);
         else this.updateSnakeVisual(this.bossVisual, b, {
           colors: b.colors, t, rainbow: false, crown: true,
-          jaw: isBossDuel ? 0.4 + Math.abs(Math.sin(t * 7)) * 0.4 : 0.2,
-          aura: isBossDuel ? 0.95 : 0.35, shield: false, frozen: false, tremble: isBossDuel && b.roarTimer < 0.35
+          jaw: isBossDuel ? (state.duel.stage === 'charge' ? 0.95 : 0.2 + Math.abs(Math.sin(t * 2.4)) * 0.2) : 0.2,
+          aura: isBossDuel ? 0 : 0.35, shield: false, frozen: false, tremble: false, duel: isBossDuel
         });
+        if (isBossDuel && (b.boss || state.duel.stage === 'bite')) this.bossVisual.head.visible = false;
       } else if (this.bossVisual) {
         this.bossVisual.group.visible = false;
       }
@@ -1669,6 +1711,12 @@
       this.updateCamera(state, t, dt, nowMs, isBossDuel, isLobby, fever);
       this.renderer.render(this.scene, this.camera);
       this.renderFxOverlay(state, t);
+    }
+
+    makeBossVisual(b) {
+      if (this.bossVisual) return;
+      this.bossVisual = this.createDragonSnakeVisual({ colors: b.colors, pattern: b.pattern, spikeColor: b.colors[2], hasWings: b.pattern === 'angel' });
+      this.bossVisual.group.visible = false;
     }
 
     queueWarm(state) {
@@ -1687,8 +1735,46 @@
           this.visPool.set(rv.styleKey, [...pool, vis]);
         });
       }
+      this.warm.push(() => this.makeBossVisual(state.boss));
+      const shapes = new Map([['bead', 0]]);
+      const skin = global.WormGame.SKINS.find((s) => s.id === state.skinId) || global.WormGame.SKINS[0];
+      for (const o of [...state.rivals, state.boss, skin]) {
+        const [shape, most] = MODELS.bodyOf(o.pattern || 'spiky');
+        shapes.set(shape, Math.max(shapes.get(shape) || 0, most));
+      }
+      for (const [shape, most] of shapes) for (let e = 0; e <= most; e++) this.warm.push(() => this.segGeo(shape, e));
+      this.scene.traverse((o) => {
+        const map = o.material && (o.material.map || o.material.alphaMap);
+        if (map && !this.sentMaps.has(map)) {
+          this.sentMaps.add(map);
+          this.warm.push(() => this.renderer.initTexture(map));
+        }
+      });
       this.warm.push(() => this.renderer.compile(this.scene, this.camera));
+      this.warm.push(() => {
+        const all = [...this.stageGroup.children, ...this.splatterGroup.children.slice(0, 3), ...this.dynamicGroup.children];
+        this.warm.push(...all.map((o) => () => this.predraw(o)));
+      });
       if (this.warmScreen) this.warm.push(...this.warmScreen);
+    }
+
+    predraw(target) {
+      const keep = [];
+      const set = (o, key, value) => {
+        keep.push([o, key, o[key]]);
+        o[key] = value;
+      };
+      for (const g of [this.stageGroup, this.splatterGroup, this.dynamicGroup]) for (const o of g.children) set(o, 'visible', o === target);
+      target.traverse((o) => {
+        set(o, 'visible', true);
+        set(o, 'frustumCulled', false);
+        if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+      });
+      const R = this.renderer;
+      R.setViewport(0, 0, 1, 1);
+      R.render(this.scene, this.camera);
+      R.setViewport(0, 0, this.width, this.height);
+      for (const [o, key, value] of keep.reverse()) o[key] = value;
     }
 
     warmStep() {
@@ -1703,10 +1789,10 @@
         ...words.callouts.map(([s, c]) => [s, 28, FONT_NUM, c, 9, '#140C1C']),
         ...words.floats.map(([s, c]) => [s, 22, FONT_NUM, c, 5.4, '#141418']),
         ...words.banners.map(([s, c]) => [s, this.width < 460 ? 33 : 42, FONT_KO, c, 7, '#141018']),
-        ...words.names.map((s) => [s, 20, FONT_KO, '#FFFFFF', 6, '#111116']),
-        ...words.names.map((s) => [`${s} 삼킴!`, 15, FONT_NUM, '#FFFFFF', 5, '#140C1C']),
+        ...words.names.map((s) => [s, 20, FONT_NUM, '#0D0B10', 5, '#FFFFFF']),
         ...[3, 2, 1, 0].map((n) => [`방어막 ${n}개 남음`, 15, FONT_NUM, '#FFFFFF', 5, '#140C1C']),
-        ['!', 46, FONT_NUM, '#FF1E2D', 9, '#FFFFFF'], ['콤보', 21, FONT_KO, '#FFFFFF', 6, '#141018']
+        ['화면을 톡톡 두드려요!', 22, FONT_KO, '#FFFFFF', 6, '#17131A'],
+        ['!', 46, FONT_NUM, '#FF1E2D', 9, '#FFFFFF']
       ];
       const c = document.createElement('canvas');
       const ctx = c.getContext('2d');
@@ -1737,7 +1823,7 @@
       ctx.textBaseline = 'middle';
       this.sheet = new Map();
       this.sheetQueue = [];
-      for (const [size, lw, stroke, colors] of [[24, 7, '#111116', ['#8DFF7A', '#FF5E74', '#FFFFFF', '#FFE03D']], [22, 5.4, '#141418', ['#FFFFFF', '#FFE066']], [54, 11, '#141018', ['#40E84B', '#FFB703', '#FF4FD8', '#FF3B5C']]]) {
+      for (const [size, lw, stroke, colors] of [[24, 6, '#FFFFFF', ['#0D0B10', '#E3122B']], [22, 5.4, '#141418', ['#FFFFFF', '#FFE066']]]) {
         for (const color of colors) this.sheetQueue.push(() => this.numberStamp('0', size, FONT_NUM, color, lw, stroke));
       }
       for (const s of spots) {
@@ -1778,7 +1864,7 @@
         const pop = sp.size * (sp.age < 0.14 ? 0.35 + (sp.age / 0.14) * 0.75 : 1);
         mesh.scale.set(pop, 1, pop);
         mesh.material.color.copy(linearColor(sp.color));
-        mesh.material.opacity = Math.min(0.84, (sp.life / sp.maxLife) * 1.4);
+        mesh.material.opacity = Math.min(1, (sp.life / sp.maxLife) * 2.2);
       });
 
       const winding = hidden ? [] : state.rivals.filter((r) => r.alive && r.mode === 'windup');
@@ -1822,12 +1908,6 @@
       }
     }
 
-    pelletColor(css) {
-      const key = `bright_${css}`;
-      if (!linearCache.has(key)) linearCache.set(key, linearColor(css).clone().multiplyScalar(1.75));
-      return linearCache.get(key);
-    }
-
     syncItems(state, t, near, seeR) {
       for (const k of Object.keys(this.foodBatches)) this.foodBatches[k].begin();
       for (const f of state.foods) {
@@ -1835,7 +1915,7 @@
         const y = (f.mega ? 0.65 : 0.38) + Math.sin(t * 4.2 + f.id) * 0.06;
         const yaw = t * 1.6 + f.id;
         if (f.kind === 'pellet') {
-          this.foodBatches.pellet.put(f.x, y, f.z, 0, 0.72, 0.72, 0.72, this.pelletColor(f.color));
+          this.foodBatches.pellet.put(f.x, y, f.z, f.id * 2.4, 0.84, 0.84, 0.84, this.ballTint);
         } else {
           const s = f.kind === 'dragonOrb' ? 0.92 : (f.mega ? 1.55 : 1.18) + Math.sin(t * 7 + f.id) * 0.06;
           this.foodBatches[f.kind].put(f.x, y, f.z, yaw, s, s, s);
@@ -1898,7 +1978,7 @@
         crown: state.hatId === 'crown' || state.hatId === 'royal' || state.rankInfo.rank === 1,
         jaw: w.jaw || 0,
         duel: isBossDuel,
-        aura: fever ? 1.5 : (isBossDuel ? 1 : ((fast || state.magnetBoostTimer > 0) ? 0.95 : (w.eatGlowTimer > 0 ? 0.78 : 0.25))),
+        aura: fever ? 1.5 : (isBossDuel ? 0 : ((fast || state.magnetBoostTimer > 0) ? 0.95 : (w.eatGlowTimer > 0 ? 0.78 : 0.25))),
         shield: state.shieldTimer > 0 && !isLobby && !isBossDuel, frozen: false, tremble: false
       });
       const blink = state.blinkInvincible && state.invincibleTimer > 0 && Math.floor(t * 14) % 2 === 0;
@@ -1920,18 +2000,18 @@
       if (isLobby) {
         this.camFocus.x += (0 - this.camFocus.x) * ease(9);
         this.camFocus.z += (0.8 - this.camFocus.z) * ease(9);
-        const d = portrait ? 23 : 17.5;
+        const d = portrait ? 37 : 24;
         pos.set(this.camFocus.x, d * 0.94, this.camFocus.z + d * 0.34);
         look.set(this.camFocus.x, 0, this.camFocus.z);
       } else if (isBossDuel) {
-        const b = state.boss;
-        const push = (state.bossClashProgress || 0) * 3.5 + this.punch * 1.6;
-        const sway = Math.sin(t * 0.8) * 2.2;
-        const back = state.mode === 'playing' ? 0 : 1;
-        pos.set(w.x + sway + back * 6, (portrait ? 10.2 : 8.4) - push * 0.35 + back * 9, w.z + (portrait ? 19.5 : 16.5) - push + back * 8);
-        look.set(w.x * 0.42 + b.x * 0.58, 1.1, w.z * 0.42 + b.z * 0.58);
+        const D = (portrait ? 37 : 25) * (0.62 + w.bodyScale * 0.24) - this.punch * 2.2;
+        const turn = 0.46;
+        const tilt = 0.9;
+        look.set(w.x * 0.3 - D * 0.065, 0.4, w.z - D * (portrait ? 0.24 : 0.2));
+        pos.set(look.x + D * Math.cos(tilt) * Math.sin(turn), D * Math.sin(tilt), look.z + D * Math.cos(tilt) * Math.cos(turn));
         this.camFocus.set(look.x, 0, look.z);
-        rate = 5.5;
+        rate = this.duelSeen === state.duel ? 7 : 999;
+        this.duelSeen = state.duel;
       } else {
         const lead = Math.min(1.7, (w.speedNow || 0) / Math.max(1, state.stage.baseSpeed));
         const aheadX = Math.cos(w.angle) * lead * (portrait ? 1.5 : 3.4);
@@ -1943,7 +2023,7 @@
         const halfH = dist * Math.tan((BASE_FOV * Math.PI) / 360);
         this.viewR = Math.hypot(halfH * 1.1, halfH * this.camera.aspect) * 1.12 + 3;
         const d = dist * (1 - this.punch * 0.15 + (state.camKick || 0) * 0.03);
-        const pitch = ((this.cameraMode === 'angled' ? 62 : 78) * Math.PI) / 180;
+        const pitch = ((this.cameraMode === 'angled' ? 54 : 66) * Math.PI) / 180;
         pos.set(this.camFocus.x, d * Math.sin(pitch), this.camFocus.z + d * Math.cos(pitch));
         look.set(this.camFocus.x, 0, this.camFocus.z);
       }
@@ -2159,34 +2239,6 @@
       ctx.restore();
     }
 
-    drawCombo(ctx, state, t) {
-      if (state.comboCount < 2) return;
-      const c = state.comboCount;
-      const color = c >= 7 ? '#FF3B5C' : (c >= 4 ? '#FF4FD8' : (c >= 3 ? '#FFB703' : '#40E84B'));
-      const k = Math.max(0, state.comboTimer / 3.2);
-      const pop = 1 + Math.max(0, k - 0.88) * 4.5;
-      const wob = c >= 4 ? Math.sin(t * 24) * 0.03 : 0;
-      ctx.save();
-      ctx.translate(16, 196);
-      ctx.rotate(-0.08 + wob);
-      ctx.scale(pop, pop);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const size = Math.min(54, 36 + c * 2);
-      const num = this.stamp(String(c), 54, FONT_NUM, color, 11);
-      const nk = size / 54;
-      this.drawStamp(ctx, num, (num.tw / 2) * nk, 0, nk);
-      const ko = this.stamp('콤보', 21, FONT_KO, '#FFFFFF', 6);
-      this.drawStamp(ctx, ko, num.tw * nk + 6 + ko.tw / 2, 5);
-      roundRect(ctx, 0, size * 0.56, 92, 8, 4);
-      ctx.fillStyle = 'rgba(16, 12, 22, 0.7)';
-      ctx.fill();
-      roundRect(ctx, 1.5, size * 0.56 + 1.5, Math.max(4, 89 * k), 5, 2.5);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.restore();
-    }
-
     drawThreatMarks(ctx, state, t) {
       const w = state.worm;
       const list = [];
@@ -2224,7 +2276,7 @@
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = m.icon === '!' ? '900 24px "Arial Black", "Archivo Black", sans-serif' : '21px sans-serif';
+        ctx.font = m.icon === '!' ? '900 24px "Exo 2", "Jua", sans-serif' : '21px sans-serif';
         ctx.fillStyle = '#FFFFFF';
         ctx.fillText(m.icon, 0, 1);
         ctx.restore();
@@ -2331,13 +2383,12 @@
       if (!isLobby) {
         this.drawSpeedLines(ctx, state, t);
         if (state.threat > 0.12 && !fever) {
-          this.fillVignette(0.3, '255, 24, 48', state.threat * (0.42 + Math.sin(t * (7 + state.threat * 8)) * 0.12));
+          this.fillVignette(0.3, '255, 24, 48', state.threat * (0.2 + Math.sin(t * (7 + state.threat * 8)) * 0.12));
         }
         if (fever) {
           const c = new global.THREE.Color(RAINBOW[Math.floor(t * 6) % RAINBOW.length]);
           this.fillVignette(0.36, `${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}`, 0.5 + Math.sin(t * 12) * 0.12);
         }
-        if (isBossDuel && state.mode === 'playing') this.fillVignette(0.4, '40, 0, 24', 0.34 + state.bossClashProgress * 0.2);
         if (state.impactFlash > 0) this.fillVignette(0.24, '255, 244, 175', Math.min(0.5, state.impactFlash * 1.5));
         if (state.hurtFlash > 0) this.fillVignette(0.05, '255, 16, 40', Math.min(0.72, state.hurtFlash * 1.3));
       }
@@ -2345,16 +2396,16 @@
       const tr = state.thumbRing;
       if (state.mode === 'playing' && !isBossDuel && tr && tr.active) {
         ctx.save();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
-        ctx.lineWidth = 2.5;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(tr.originX, tr.originY, tr.maxR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
         ctx.beginPath();
-        ctx.arc(tr.knobX, tr.knobY, 15, 0, Math.PI * 2);
+        ctx.arc(tr.knobX, tr.knobY, 18, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -2424,16 +2475,11 @@
           ctx.restore();
         }
 
-        ctx.strokeStyle = sw.color || '#FFFFFF';
-        ctx.lineWidth = Math.max(2, sw.lineWidth * (1 - prog * 0.65));
+        ctx.globalAlpha = alpha * 0.5;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = Math.max(1.5, sw.lineWidth * 0.5 * (1 - prog * 0.6));
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = Math.max(1.5, sw.lineWidth * 0.45 * (1 - prog * 0.6));
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -2449,6 +2495,16 @@
           ctx.fillStyle = p.color;
           ctx.beginPath();
           ctx.arc(at.x + p.ox, at.y + p.oy, p.shape === 'puff' ? p.size * (1 + (1 - alpha) * 0.75) : p.size, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+        if (p.shape === 'drop') {
+          const s = p.size * Math.min(1, alpha * 2.6);
+          const fast = Math.min(1.1, Math.hypot(p.vx, p.vy) / 260);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(at.x + p.ox, at.y + p.oy, s * (1 + fast * 0.4), s, Math.atan2(p.vy, p.vx), 0, Math.PI * 2);
           ctx.fill();
           continue;
         }
@@ -2479,11 +2535,11 @@
 
       const drawSnakeLabel = (sx, sy, lvText, nameText, color, scale = 1) => {
         const f1 = 17 * scale;
-        const f2 = 14 * scale;
+        const f2 = 15.5 * scale;
         const cx = Math.max(38, Math.min(this.width - 38, sx));
         const cy = Math.max(76, Math.min(this.height - 26, sy - 27 * scale));
-        if (nameText) this.drawStamp(ctx, this.stamp(nameText, 20, FONT_KO, '#FFFFFF', 6, '#111116'), cx, cy + f1 * 0.44, f2 / 20);
-        this.drawStamp(ctx, this.stamp(lvText, 24, FONT_NUM, color, 7, '#111116'), cx, cy - f2 * 0.52, f1 / 24);
+        if (nameText) this.drawStamp(ctx, this.stamp(nameText, 20, FONT_NUM, '#0D0B10', 5, '#FFFFFF'), cx, cy + f1 * 0.5, f2 / 20);
+        this.drawStamp(ctx, this.stamp(lvText, 24, FONT_NUM, color, 6, '#FFFFFF'), cx, cy - f2 * 0.54, f1 / 24);
       };
 
       const fx = this.camFocus.x;
@@ -2498,7 +2554,7 @@
           if (sc.x > this.width - 195 && sc.y < 138) continue;
           const edible = rv.frozenTimer > 0 || rv.level < state.worm.level * (fever ? 2.2 : 1);
           const lblScale = Math.max(0.72, Math.min(1.12, 0.68 + (rv.bodyScale || 1) * 0.28));
-          drawSnakeLabel(sc.x, sc.y, `Lv${rv.level}`, rv.name, edible ? '#8DFF7A' : '#FF5E74', lblScale);
+          drawSnakeLabel(sc.x, sc.y, `Lv${rv.level}`, rv.name, edible ? '#0D0B10' : '#E3122B', lblScale);
           if (rv.mode === 'windup') {
             const jump = Math.abs(Math.sin(t * 15)) * 9;
             this.drawStamp(ctx, this.stamp('!', 46, FONT_NUM, '#FF1E2D', 9, '#FFFFFF'), sc.x, sc.y - 74 - jump);
@@ -2510,11 +2566,11 @@
         const b = state.boss;
         const bdx = b.x - fx;
         const bdz = b.z - fz;
-        if (isBossDuel || (bdx * bdx + bdz * bdz < (this.viewR + 10) ** 2)) {
+        if (isBossDuel ? state.duel.stage !== 'bite' : (bdx * bdx + bdz * bdz < (this.viewR + 10) ** 2)) {
           const sc = this.worldToScreen(b.x, b.z, 2.3 * (b.bodyScale || 2.1));
           if (sc.x > 0 && sc.x < this.width && sc.y > 40 && sc.y < this.height - 10) {
             const canEat = state.worm.level >= b.level;
-            drawSnakeLabel(sc.x, sc.y, `Lv${b.level}`, isBossDuel ? b.name : 'BOSS', canEat ? '#8DFF7A' : '#FF5E74', 1.24);
+            drawSnakeLabel(sc.x, sc.y, `Lv${b.level}`, isBossDuel ? '' : 'BOSS', canEat ? '#0D0B10' : '#E3122B', 1.24);
           }
         }
       }
@@ -2523,13 +2579,13 @@
 
       const pSc = this.worldToScreen(state.worm.x, state.worm.z, 1.7 * state.worm.bodyScale);
       const lvPop = state.worm.lvPop || 0;
-      drawSnakeLabel(pSc.x, pSc.y - lvPop * 8, `Lv${state.worm.level}`, 'Player', lvPop > 0.35 ? '#FFE03D' : '#FFFFFF', 1.08 + lvPop * 0.5);
+      if (!isBossDuel || state.duel.stage !== 'bite' || state.duel.t < 0.5) drawSnakeLabel(pSc.x, pSc.y - lvPop * 8 - (isBossDuel ? 26 : 0), `Lv${state.worm.level}`, 'Player', '#0D0B10', (isBossDuel ? 1.3 : 1.08) + lvPop * 0.5);
 
       if (isLobby && state.lobbyBonusPreview > 0) {
         ctx.save();
         const bob = Math.sin(t * 5) * 4;
         const bx = Math.min(this.width - 92, pSc.x + 54);
-        ctx.font = '900 26px "Arial Black", "Archivo Black", "Jua", sans-serif';
+        ctx.font = '900 26px "Exo 2", "Jua", sans-serif';
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#6B3D00';
         ctx.fillStyle = '#FFE03D';
@@ -2569,7 +2625,6 @@
         ctx.restore();
       }
 
-      if (!isLobby && !isBossDuel && state.mode === 'playing') this.drawCombo(ctx, state, t);
       if (!isLobby && !isBossDuel && state.banner) this.drawEventBanner(ctx, state.banner);
 
       if (!isBossDuel && state.milestoneBanner && state.milestoneBanner.timer > 0) {
@@ -2587,7 +2642,7 @@
         ctx.save();
         ctx.translate(this.width / 2, this.height * 0.25);
         ctx.scale(pulse, pulse);
-        ctx.font = `900 ${this.width < 460 ? 48 : 58}px "Arial Black", "Archivo Black", Impact, sans-serif`;
+        ctx.font = `900 ${this.width < 460 ? 48 : 58}px "Exo 2", "Jua", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -2600,52 +2655,79 @@
       }
 
       if (state.bossBannerTimer > 0) {
-        ctx.save();
         const prog = 1 - Math.min(1, state.bossBannerTimer / 1.4);
-        const sc = prog < 0.2 ? 0.5 + (prog / 0.2) * 0.6 : 1.0;
-        ctx.translate(this.width / 2, this.height * 0.44);
-        ctx.scale(sc, sc);
-        ctx.font = `900 ${this.width < 460 ? 38 : 52}px "Arial Black", "Archivo Black", Impact, sans-serif`;
+        const slide = isBossDuel ? Math.max(0, 1 - prog / 0.22) ** 3 - Math.max(0, (prog - 0.82) / 0.18) ** 3 : 0;
+        ctx.save();
+        ctx.translate(this.width / 2 - slide * this.width, this.height * 0.54);
+        ctx.font = `900 ${this.width < 460 ? 50 : 64}px "Exo 2", "Jua", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = '#141418';
         const label = state.bossBannerText || 'BOSS FIGHT';
-        ctx.strokeText(label, 0, 0);
+        ctx.fillStyle = 'rgba(60, 44, 40, 0.34)';
+        ctx.fillText(label, 0, 4);
         ctx.fillStyle = '#FFFFFF';
         ctx.fillText(label, 0, 0);
         ctx.restore();
       }
 
-      if (isBossDuel && state.boss && state.boss.alive && state.mode === 'playing') {
-        const bw = Math.min(280, this.width - 48);
-        const bx = (this.width - bw) / 2;
-        const by = this.height - 92;
-        ctx.save();
-        roundRect(ctx, bx, by, bw, 20, 10);
-        ctx.fillStyle = 'rgba(20, 24, 34, 0.78)';
-        ctx.fill();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        const pct = Math.max(0.05, Math.min(1, state.bossClashProgress || 0));
-        roundRect(ctx, bx + 3, by + 3, (bw - 6) * pct, 14, 7);
-        ctx.fillStyle = pct > 0.75 ? RAINBOW[Math.floor(t * 12) % RAINBOW.length] : (pct > 0.4 ? '#FFD43B' : '#40E84B');
-        ctx.fill();
-
-        const pulse = Math.sin(t * 14) * 3;
-        ctx.font = '900 18px "Jua", "Arial Black", "Archivo Black", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = '#121216';
-        const hint = pct > 0.75 ? '마지막 한 입!! 🔥🔥' : '화면을 연타해서 보스를 삼키세요! 💥';
-        ctx.strokeText(hint, this.width / 2, by - 16 + pulse);
-        ctx.fillStyle = '#FFE066';
-        ctx.fillText(hint, this.width / 2, by - 16 + pulse);
-        ctx.restore();
+      if (isBossDuel && state.mode === 'playing' && state.duel.stage === 'bite') {
+        const y = this.height - 58;
+        const beat = 1 + Math.max(0, Math.sin(t * 13)) * 0.06;
+        this.drawStamp(ctx, this.stamp('화면을 톡톡 두드려요!', 22, FONT_KO, '#FFFFFF', 6, '#17131A'), this.width / 2, y, beat);
+        if (state.worm.level < state.boss.level) {
+          const bw = 190;
+          const bx = (this.width - bw) / 2;
+          roundRect(ctx, bx, y + 20, bw, 12, 6);
+          ctx.fillStyle = 'rgba(96, 84, 76, 0.6)';
+          ctx.fill();
+          roundRect(ctx, bx, y + 20, Math.max(12, bw * state.bossClashProgress), 12, 6);
+          ctx.fillStyle = '#FFC21A';
+          ctx.fill();
+        }
       }
+
+      if (state.duel && state.duel.fade > 0) {
+        state.duel.fade -= 1 / 60;
+        ctx.fillStyle = `rgba(12, 10, 16, ${Math.min(1, state.duel.fade * 2.4)})`;
+        ctx.fillRect(0, 0, this.width, this.height);
+      }
+      if (state.winFlash > 0) this.drawWinFlash(ctx, state);
+    }
+
+    drawWinFlash(ctx, state) {
+      state.winFlash = Math.min(1, state.winFlash + 1 / 60);
+      const k = state.winFlash;
+      const cx = this.width / 2;
+      const cy = this.height * 0.52;
+      const wash = ctx.createLinearGradient(0, 0, 0, this.height);
+      wash.addColorStop(0, '#6A5CA6');
+      wash.addColorStop(1, '#7F93DC');
+      ctx.globalAlpha = Math.min(0.82, k * 2);
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, this.width, this.height);
+      const R = this.width * Math.min(0.62, 0.1 + k * 0.9);
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5);
+      glow.addColorStop(0, 'rgba(84, 238, 255, 0.85)');
+      glow.addColorStop(1, 'rgba(84, 238, 255, 0)');
+      ctx.globalAlpha = Math.min(1, k * 4) * Math.min(1, (1.25 - k) * 2);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(k * 0.35);
+      ctx.fillStyle = '#5CF2FF';
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.045, 0);
+        ctx.lineTo(-R * 0.13, -R);
+        ctx.lineTo(R * 0.13, -R);
+        ctx.lineTo(R * 0.045, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
     drawMilestoneBanner(ctx, banner) {
@@ -2662,32 +2744,24 @@
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
 
-      ctx.fillStyle = 'rgba(255, 224, 102, 0.48)';
-      for (let i = 0; i < 8; i++) {
-        ctx.save();
-        ctx.rotate((i / 8) * Math.PI * 2);
-        ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.lineTo(135, 0);
-        ctx.lineTo(0, 10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      const sz = this.width < 460 ? 42 : 56;
-      ctx.font = `900 ${sz}px "Arial Black", "Archivo Black", Impact, "Jua", sans-serif`;
-
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = '#101812';
-      ctx.strokeText(banner.line1, 0, -sz * 0.46);
-      ctx.fillStyle = '#40E84B';
-      ctx.fillText(banner.line1, 0, -sz * 0.46);
-
-      ctx.strokeStyle = '#140B24';
-      ctx.strokeText(banner.line2, 0, sz * 0.46);
-      ctx.fillStyle = banner.line2Color || '#33B5FF';
-      ctx.fillText(banner.line2, 0, sz * 0.46);
+      const sz = this.width < 460 ? 54 : 70;
+      ctx.transform(1, 0, -0.14, 1, 0, 0);
+      ctx.font = `900 ${sz}px ${FONT_NUM}`;
+      const big = (text, y, top, bottom) => {
+        const paint = ctx.createLinearGradient(0, y - sz * 0.4, 0, y + sz * 0.4);
+        paint.addColorStop(0, top);
+        paint.addColorStop(1, bottom);
+        ctx.lineWidth = 15;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.strokeText(text, 0, y);
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#17131F';
+        ctx.strokeText(text, 0, y);
+        ctx.fillStyle = paint;
+        ctx.fillText(text, 0, y);
+      };
+      big(banner.line1, -sz * 0.46, '#B8FF5A', '#1FC23A');
+      big(banner.line2, sz * 0.46, ...(banner.line2Color === '#FF4FD8' ? ['#FF9BEB', '#E22BC0'] : ['#7CE4FF', '#1E78F0']));
       ctx.restore();
     }
 
@@ -2732,88 +2806,73 @@
       ctx.fillStyle = 'rgba(20, 24, 34, 0.88)';
       ctx.fill();
       ctx.fillStyle = '#FFE066';
-      ctx.font = '900 10px "Arial Black", "Archivo Black", sans-serif';
+      ctx.font = '900 10px "Exo 2", "Jua", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('BOOST CHANCE', 0, 39);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '900 15px "Arial Black", "Archivo Black", sans-serif';
+      ctx.font = '900 15px "Exo 2", "Jua", sans-serif';
       ctx.fillText(String(secs), 0, 53);
       ctx.restore();
     }
 
-    drawDragonPreview2D(ctx, w, h, skin, t) {
-      ctx.clearRect(0, 0, w, h);
-      const count = 9;
-      for (let i = count - 1; i >= 0; i--) {
-        const px = w * 0.66 - i * 20;
-        const py = h * 0.56 + Math.sin(t * 4.5 - i * 0.65) * 7;
-        const r = i === 0 ? 24 : 20 * (1 - i * 0.055);
-
-        const col = skin.rainbow
-          ? skin.colors[(i + Math.floor(t * 3.5)) % skin.colors.length]
-          : skin.colors[i % Math.min(2, skin.colors.length)];
-
-        ctx.fillStyle = skin.spikeColor || '#FFFFFF';
-        ctx.strokeStyle = '#16141A';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(px - 6, py - r * 0.7);
-        ctx.lineTo(px - 10, py - r * 1.3);
-        ctx.lineTo(px + 5, py - r * 0.7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = col;
-        roundRect(ctx, px - r, py - r * 0.8, r * 2, r * 1.6, r * 0.55);
-        ctx.fill();
-        ctx.stroke();
-
-        if (i === 0) {
-          ctx.fillStyle = '#E81730';
-          ctx.beginPath();
-          ctx.moveTo(px + 6, py - 2);
-          ctx.lineTo(px + r + 14, py - 8);
-          ctx.lineTo(px + r + 10, py + 14);
-          ctx.lineTo(px + 4, py + 12);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = '#FFFFFF';
-          [px + 14, px + 23, px + 31].forEach((tx) => {
-            ctx.beginPath();
-            ctx.moveTo(tx - 3, py - 4);
-            ctx.lineTo(tx, py + 4);
-            ctx.lineTo(tx + 3, py - 4);
-            ctx.closePath();
-            ctx.fill();
-          });
-
-          ctx.fillStyle = '#FFE45E';
-          ctx.beginPath();
-          ctx.arc(px + 6, py - 8, 6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#16141A';
-          ctx.beginPath();
-          ctx.arc(px + 8, py - 8, 3, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#FFD43B';
-          ctx.beginPath();
-          ctx.moveTo(px - 10, py - r * 0.8);
-          ctx.lineTo(px - 14, py - r * 1.45);
-          ctx.lineTo(px - 4, py - r * 1.05);
-          ctx.lineTo(px + 2, py - r * 1.55);
-          ctx.lineTo(px + 8, py - r * 1.05);
-          ctx.lineTo(px + 16, py - r * 1.42);
-          ctx.lineTo(px + 12, py - r * 0.8);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
+    drawPortrait(canvas, look, pose, t = 0) {
+      const THREE = global.THREE;
+      if (!this.studio) {
+        this.studio = { group: new THREE.Group(), cam: new THREE.PerspectiveCamera(20, 1, 1, 80), vis: null, key: '' };
+        this.scene.add(this.studio.group);
       }
+      const s = this.studio;
+      const key = `${look.pattern}|${look.colors.join()}|${look.spikeColor}`;
+      if (s.key !== key) {
+        if (s.vis) {
+          s.group.remove(s.vis.group);
+          s.vis.body.mesh.dispose();
+          s.vis.body.outline.dispose();
+          s.vis.auraPlane.material.dispose();
+        }
+        s.vis = this.createDragonSnakeVisual({ colors: look.colors, pattern: look.pattern, spikeColor: look.spikeColor }, s.group);
+        s.key = key;
+      }
+      const lie = pose === 'lie';
+      const segments = [];
+      let x = lie ? 4.1 : 0.9;
+      let z = lie ? 0.3 : 1.2;
+      let a = lie ? Math.PI : Math.PI + 0.62;
+      const angle = a - Math.PI;
+      const head = { x, z };
+      for (let i = 0; i < (lie ? 34 : 22); i++) {
+        a += lie ? Math.cos(t * 2.4 - i * 0.28) * 0.06 : 0.17;
+        x += Math.cos(a) * (i ? 0.27 : 0.5);
+        z += Math.sin(a) * (i ? 0.27 : 0.5);
+        segments.push({ x, z });
+      }
+      this.updateSnakeVisual(s.vis, { ...head, angle, bodyScale: 1, evoScale: 1.4, segments }, {
+        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: true, jaw: lie ? 0.2 + Math.max(0, Math.sin(t * 2)) * 0.35 : 0.42, aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2
+      });
+      const W = Math.min(canvas.width, this.canvas.width);
+      const H = Math.min(canvas.height, this.canvas.height);
+      s.cam.aspect = canvas.width / canvas.height;
+      s.cam.position.set(lie ? 0 : 3.2, lie ? 12.5 : 7.4, lie ? 13 : 11.6);
+      s.cam.lookAt(lie ? 0 : 0.25, lie ? 0.3 : 0.75, lie ? 0.3 : 0.75);
+      s.cam.fov = lie ? 17 : 15.5;
+      s.cam.updateProjectionMatrix();
+
+      const hidden = [this.stageGroup, this.splatterGroup, this.dynamicGroup].filter((g) => g.visible);
+      for (const g of hidden) g.visible = false;
+      s.group.visible = true;
+      const R = this.renderer;
+      const k = R.getPixelRatio();
+      R.setViewport(0, 0, W / k, H / k);
+      R.setScissor(0, 0, W / k, H / k);
+      R.setScissorTest(true);
+      R.render(this.scene, s.cam);
+      R.setScissorTest(false);
+      R.setViewport(0, 0, this.width, this.height);
+      s.group.visible = false;
+      for (const g of hidden) g.visible = true;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(this.canvas, 0, this.canvas.height - H, W, H, 0, 0, canvas.width, canvas.height);
     }
   }
 

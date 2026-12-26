@@ -10,19 +10,24 @@
   };
 
   const RIVAL_STYLES = [
-    { colors: ['#1C5DF2', '#64D2FF', '#122E8C'], pattern: 'spotted', spike: '#FFB3C6', splatter: '#2274FF', avatar: '💙' },
-    { colors: ['#E82348', '#FF6B8A', '#FFB3C6'], pattern: 'spiky',   spike: '#FFE066', splatter: '#FF2E55', avatar: '🐉' },
-    { colors: ['#E6397A', '#FFFFFF', '#FF9EC4'], pattern: 'diamond', spike: '#FFFFFF', splatter: '#FF4791', avatar: '🌸' },
-    { colors: ['#FF922B', '#FFE066', '#FFF3BF'], pattern: 'spiky',   spike: '#FFFFFF', splatter: '#FF8C1A', avatar: '🔥' },
-    { colors: ['#6C5CE7', '#A29BFE', '#DFE6E9'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#7950F2', avatar: '🔮' },
-    { colors: ['#2B9E44', '#94D82D', '#D8F5A2'], pattern: 'spotted', spike: '#FFE066', splatter: '#39E549', avatar: '🦖' },
-    { colors: ['#232634', '#FFD43B', '#3E435A'], pattern: 'armor',   spike: '#FFD43B', splatter: '#343A40', avatar: '⚡' },
-    { colors: ['#E8F1F8', '#B6D0E8', '#FFFFFF'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#74C0FC', avatar: '❄️' },
-    { colors: ['#F03E8F', '#FFA8D5', '#FFFFFF'], pattern: 'diamond', spike: '#FFE066', splatter: '#F03E8F', avatar: '🦄' },
-    { colors: ['#FFB703', '#FFF3B0', '#74C0FC'], pattern: 'angel',   spike: '#FFFFFF', splatter: '#FFD43B', avatar: '👑' },
-    { colors: ['#FF922B', '#2B1B12', '#FFF3E0'], pattern: 'tiger',   spike: '#FFFFFF', splatter: '#FF922B', avatar: '🐯' },
-    { colors: ['#2FB344', '#0F5B25', '#FF4D67'], pattern: 'watermelon', spike: '#FF4D67', splatter: '#FF4D67', avatar: '🍉' },
-    { colors: ['#22B8CF', '#FFFFFF', '#C5F6FA'], pattern: 'heart',   spike: '#FFFFFF', splatter: '#22B8CF', avatar: '💙' }
+    { colors: ['#2B63F0', '#7FD4FF', '#122E8C'], pattern: 'spotted', spike: '#D9ECFF', splatter: '#1E6BFF' },
+    { colors: ['#E8F1F8', '#B9CDE4', '#FFFFFF'], pattern: 'crystal', spike: '#FFFFFF', splatter: '#FFFFFF' },
+    { colors: ['#FFFFFF', '#E8203A'], pattern: 'cane', spike: '#E8203A', splatter: '#FF2E45' },
+    { colors: ['#FF8A1F', '#FFD25C', '#FFF3BF'], pattern: 'spiky', spike: '#FFE9B8', splatter: '#FF8000' },
+    { colors: ['#5A2FD0', '#A98BFF', '#DFE6E9'], pattern: 'crystal', spike: '#1E1440', splatter: '#8A2BFF' },
+    { colors: ['#C9C22A', '#3A3A10', '#F3EE8A'], pattern: 'python', spike: '#FFF6A0', splatter: '#FFE900' },
+    { colors: ['#2B9E44', '#9BE03A', '#D8F5A2'], pattern: 'spotted', spike: '#F4FFC8', splatter: '#1EDB1E' },
+    { colors: ['#232634', '#FFC91F', '#3E435A'], pattern: 'armor', spike: '#FFC91F', splatter: '#343A40' },
+    { colors: ['#FF5A7A', '#FFFFFF', '#3FA9FF', '#FFFFFF', '#FFD43B', '#FFFFFF', '#58C94A', '#FFFFFF'], pattern: 'beach', spike: '#FFFFFF', splatter: '#FF3FA0' },
+    { colors: ['#FF9FD0', '#FFFFFF'], pattern: 'sprinkle', spike: '#FFFFFF', splatter: '#FF4FC0' },
+    { colors: ['#E63B7A', '#FFFFFF', '#FF9EC4'], pattern: 'diamond', spike: '#FFFFFF', splatter: '#FF3F8F' },
+    { colors: ['#F5EDE6', '#4A3730'], pattern: 'cow', spike: '#4A3730', splatter: '#FFFFFF' },
+    { colors: ['#2FB344', '#0F5B25', '#FF4D67'], pattern: 'watermelon', spike: '#FF4D67', splatter: '#FF2E45' },
+    { colors: ['#A44A2A', '#D98A4A', '#F5C48A'], pattern: 'armor', spike: '#F5C48A', splatter: '#FF8000' },
+    { colors: ['#FFB703', '#FFF3B0', '#74C0FC'], pattern: 'angel', spike: '#FFFFFF', splatter: '#FFD000' },
+    { colors: ['#FF922B', '#2B1B12', '#FFF3E0'], pattern: 'tiger', spike: '#FFFFFF', splatter: '#FF8000' },
+    { colors: ['#22C3DD', '#FFFFFF', '#C5F6FA'], pattern: 'heart', spike: '#FFFFFF', splatter: '#00B8E8' },
+    { colors: ['#1FAF7A', '#D8202E', '#FFFFFF'], pattern: 'cane', spike: '#FFFFFF', splatter: '#12C04A' }
   ];
 
   const RIVAL_NAMES = [
@@ -36,14 +41,14 @@
   const SWIRL_KINDS = ['swirlRed', 'swirlBlue', 'swirlGreen', 'swirlPurple', 'swirlGold'];
 
   const RAINBOW = ['#FF4D79', '#FFA94D', '#FFE066', '#40E84B', '#33B5FF', '#9775FA'];
-  const BITE_WORDS = ['꿀꺽! 💥', '와구와구! 💥', '냠냠 꿀꺽!', 'GULP!! 💥'];
+  const BITE_WORDS = ['꿀꺽!', '와구와구!', '냠냠 꿀꺽!', 'GULP!!'];
 
   global.WormGame.WARM_WORDS = {
     callouts: [
-      ...[...BITE_WORDS, '돌진 꿀꺽! ⚡'].map((s) => [s, '#FFE03D']),
-      ['2x CHOMP! 💥', '#40E84B'], ['3x MEGA! 💥', '#FF4FD8'],
-      ...[4, 5, 6].map((n) => [`${n}x ULTRA! 🔥`, '#FF4FD8']), ...[7, 8, 9].map((n) => [`${n}x RAMPAGE! 🔥`, '#FF3B5C']),
-      ['GODLIKE! ⚡', '#FF3B5C'], ['거물 사냥! 👑', '#FFB703'], ['으악! 🛡️', '#74E8FF'], ['아슬아슬! ⚡', '#4DE2FF'], ['쾅! 😵', '#FF922B'], ['크아아앙!!', '#FF3B5C'], ['보스 꿀꺽!! 👑', '#FFE03D']
+      ...[...BITE_WORDS, '돌진 꿀꺽!'].map((s) => [s, '#FFE03D']),
+      ['2x CHOMP!', '#40E84B'], ['3x MEGA!', '#FF4FD8'],
+      ...[4, 5, 6].map((n) => [`${n}x ULTRA!`, '#FF4FD8']), ...[7, 8, 9].map((n) => [`${n}x RAMPAGE!`, '#FF3B5C']),
+      ['GODLIKE!', '#FF3B5C'], ['거물 사냥!', '#FFB703'], ['으악!', '#74E8FF'], ['아슬아슬!', '#4DE2FF'], ['쾅!', '#FF922B'], ['크아아앙!!', '#FF3B5C'], ['보스 꿀꺽!!', '#FFE03D']
     ],
     floats: [
       ['🛡️ 방어막 회복!', '#74E8FF'], ['🛡️ +1', '#74E8FF'], ['🛡️ 방어막 +1', '#74E8FF'], ['꺼억~ 💨', '#C8F7A6'],
@@ -70,6 +75,20 @@
     };
   }
 
+  const BODY_GAP = 0.55;
+  const DUEL_GAP = 19;
+
+  function vividPaint(colors) {
+    let best = null;
+    for (const c of colors) {
+      const h = new global.THREE.Color(c).getHSL({});
+      const score = h.s * (1 - Math.abs(h.l - 0.5));
+      if (!best || score > best.score) best = { score, h };
+    }
+    if (best.h.s < 0.35) return '#FFFFFF';
+    if (best.h.h < 0.045 || best.h.h > 0.95) return '#FF4A7A';
+    return `#${new global.THREE.Color().setHSL(best.h.h > 0.08 && best.h.h < 0.19 ? 0.165 : best.h.h, 1, 0.52).getHexString()}`;
+  }
   const COMBO_SECONDS = 3.2;
   const FOOD_DENSITY = 0.024;
   const DEBRIS_CAP = 240;
@@ -157,6 +176,7 @@
     const ratio = Math.min(1.5, Math.pow(Math.max(0.012, level / Math.max(40, bossLevel)), 0.52));
     return {
       segCount: Math.min(48, Math.max(12, Math.round(11 + ratio * 30))),
+      longSegs: Math.min(74, Math.max(16, Math.round(13 + ratio * 44))),
       bodyScale: Math.min(1.98, 0.56 + ratio * 1.12)
     };
   }
@@ -229,6 +249,8 @@
       this.canvas = document.getElementById('game-canvas');
       this.fxCanvas = document.getElementById('fx-overlay');
       this.previewCanvas = document.getElementById('wardrobe-preview');
+      this.photos = new Map();
+      this.photoQueue = [];
       this.is3D = false;
 
       try {
@@ -721,9 +743,12 @@
       const stage = this.state ? this.state.stage : this.WG.STAGES[Math.min(TOTAL_STAGES - 1, this.progress.unlockedStage - 1)];
       document.getElementById('title-coin-count').textContent = this.progress.coins.toLocaleString();
       document.getElementById('lobby-star-count').textContent = getTotalStars(this.progress);
-      document.getElementById('title-progress-badge').textContent = `${stage.id}. ${stage.world.name} · ${stage.world.enName}`;
-      document.getElementById('title-boss-badge').textContent = `BOSS Lv${stage.bossLevel.toLocaleString()} · ${TOTAL_STAGES}스테이지 지도 🗺️`;
+      document.getElementById('title-progress-badge').textContent = `${stage.id}. ${stage.world.name}`;
+      document.getElementById('title-boss-badge').textContent = `BOSS Lv.${stage.bossLevel.toLocaleString()}`;
+      document.getElementById('milestone-track').innerHTML = this.WG.STAGES.slice(stage.id - 1, stage.id + 2)
+        .map((s, i) => `<span class="ms-chest ${i === 0 ? 'current' : ''}"><svg class="ic"><use href="#i-chest"/></svg><b>Lv.${s.bossLevel.toLocaleString()}</b></span>`).join('<span class="ms-line"></span>');
 
+      this.takePhoto(document.getElementById('lobby-skin-face'), this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0]);
       const grid = document.getElementById('upgrade-grid');
       grid.innerHTML = '';
       for (const up of Object.values(this.WG.UPGRADES)) {
@@ -737,10 +762,10 @@
         btn.className = 'upgrade-card';
         btn.disabled = !canBuy;
         btn.innerHTML = `
-          <span class="up-emoji">${up.emoji}</span>
+          <svg class="ic up-emoji"><use href="#i-${{ startLevel: 'lv', speed: 'speed', magnet: 'magnet' }[up.id]}"/></svg>
           <span class="up-name">${up.name}</span>
           <span class="up-lv">Lv.${curLv}</span>
-          <span class="up-cost">${isMax ? 'MAX' : `🪙 ${cost}`}</span>
+          <span class="up-cost">${isMax ? 'MAX' : `<svg class="ic"><use href="#i-coin"/></svg>${cost}`}</span>
         `;
         if (canBuy) {
           btn.addEventListener('click', (e) => {
@@ -756,7 +781,7 @@
               this.state.worm.level = newLv;
               this.state.lobbyBonusPreview = bonus;
               const vis = levelToVisuals(newLv, this.state.stage.bossLevel);
-              this.state.worm.segmentCount = vis.segCount;
+              this.state.worm.segmentCount = vis.longSegs;
               this.state.worm.bodyScale = vis.bodyScale;
             }
             this.renderLobbyUI();
@@ -843,7 +868,7 @@
         btn.className = `wardrobe-item ${this.progress.skinId === skin.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
         btn.disabled = !unlocked;
         btn.innerHTML = `
-          <span class="item-emoji">${skin.emoji}</span>
+          <canvas class="item-pic" width="264" height="198"></canvas>
           <span class="item-name">${skin.name}</span>
           <span class="item-status">${unlocked ? (this.progress.skinId === skin.id ? '장착 중 ✓' : '선택') : `🔒 ${skin.unlockStage}단계`}</span>
         `;
@@ -856,6 +881,7 @@
             this.renderWardrobeScreen();
           });
         }
+        this.takePhoto(btn.querySelector('canvas'), skin);
         skinGrid.appendChild(btn);
       }
 
@@ -884,6 +910,27 @@
       }
     }
 
+    takePhoto(canvas, look) {
+      const key = `${look.pattern}|${look.colors.join()}|${look.spikeColor}`;
+      const put = (pic) => {
+        const ctx = canvas.getContext('2d');
+        const k = Math.max(canvas.width / pic.width, canvas.height / pic.height);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(pic, (canvas.width - pic.width * k) / 2, (canvas.height - pic.height * k) / 2, pic.width * k, pic.height * k);
+      };
+      if (this.photos.has(key)) return put(this.photos.get(key));
+      this.photoQueue.push(() => {
+        if (!this.photos.has(key)) {
+          const pic = document.createElement('canvas');
+          pic.width = 264;
+          pic.height = 198;
+          this.renderer.drawPortrait(pic, look, 'photo');
+          this.photos.set(key, pic);
+        }
+        put(this.photos.get(key));
+      });
+    }
+
     buildStageState(stageId, initialMode) {
       const stage = this.WG.ensureStageLayout(this.WG.STAGES.find((s) => s.id === stageId) || this.WG.STAGES[0]);
       const world = stage.world;
@@ -893,7 +940,7 @@
       const startLv = Math.round(stage.startLv * upBoost);
       const vis = levelToVisuals(startLv, stage.bossLevel);
       const initTrail = [];
-      for (let i = 0; i <= 140; i++) initTrail.push({ x: -i * 0.11, z: Math.sin(i * 0.16) * 0.35 });
+      for (let i = 0; i <= 420; i++) initTrail.push({ x: -i * 0.11, z: Math.sin(i * 0.16) * 0.35 });
 
       const bossAngle = Math.random() * Math.PI * 2;
       const bossDist = 150;
@@ -953,7 +1000,7 @@
           targetAngle: 0,
           speedNow: 0,
           level: startLv,
-          segmentCount: vis.segCount,
+          segmentCount: vis.longSegs,
           bodyScale: vis.bodyScale,
           biteTimer: 0,
           chompSwell: 0,
@@ -967,7 +1014,7 @@
           lvPop: 0,
           eatGlowTimer: 0,
           trail: initTrail,
-          segments: sampleTrailSegments(initTrail, vis.segCount, 0.48 * vis.bodyScale)
+          segments: sampleTrailSegments(initTrail, vis.longSegs, BODY_GAP * vis.bodyScale)
         },
         gainAcc: 0,
         floatAcc: 0,
@@ -1216,7 +1263,6 @@
         pattern: style.pattern,
         spikeColor: style.spike,
         splatterColor: style.splatter,
-        avatar: style.avatar,
         speed: stage.baseSpeed * (0.68 + (index % 4) * 0.05),
         segments: []
       };
@@ -1289,7 +1335,7 @@
       const rv = {
         id: this.nextEntityId++, temp: true, name: extra.name || RIVAL_NAMES[Math.floor(Math.random() * RIVAL_NAMES.length)],
         styleKey: idx, colors: style.colors, pattern: style.pattern, spikeColor: style.spike,
-        splatterColor: style.splatter, avatar: style.avatar,
+        splatterColor: style.splatter,
         speed: st.stage.baseSpeed * (extra.speedMul || 0.62), segments: []
       };
       const pt = this.clampToArena(x, z, 6);
@@ -1346,7 +1392,7 @@
       const sc = this.renderer.worldToScreen(wx, wz, 1.4);
       const head = this.renderer.worldToScreen(st.worm.x, st.worm.z, 1.7 * st.worm.bodyScale);
       let y = sc.y - 34;
-      if (Math.abs(sc.x - head.x) < 130 && y > head.y - 100 && y < head.y + 50) y = head.y - 100;
+      if (Math.abs(sc.x - head.x) < 130 && y > head.y - 112 && y < head.y + 50) y = head.y - 112;
       st.chompCallouts.push({ x: sc.x, y, text, subText, color, size, rot: (Math.random() - 0.5) * 0.18, life, maxLife: life });
       if (st.chompCallouts.length > 3) st.chompCallouts.shift();
     }
@@ -1394,14 +1440,14 @@
       const n = Math.min(count, PARTICLE_CAP - st.particles.length);
       for (let i = 0; i < n; i++) {
         const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-        const spd = shape === 'puff' ? (40 + Math.random() * 110) : (70 + Math.random() * 190);
+        const spd = shape === 'puff' ? (40 + Math.random() * 110) : (70 + Math.random() * (shape === 'drop' ? 330 : 190));
         st.particles.push({
           wx, wz, ox: Math.cos(a) * out * 14, oy: Math.sin(a) * out * 14,
           vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - (shape === 'puff' ? 12 : 24),
-          size: shape === 'puff' ? (9 + Math.random() * 13) : (4 + Math.random() * 4.5),
+          size: shape === 'puff' ? (9 + Math.random() * 13) : (shape === 'drop' ? 5 + Math.random() ** 2 * 15 : 4 + Math.random() * 4.5),
           color, shape,
           rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 8,
-          life: shape === 'puff' ? (0.35 + Math.random() * 0.3) : (0.45 + Math.random() * 0.35),
+          life: shape === 'puff' ? (0.35 + Math.random() * 0.3) : (shape === 'drop' ? 0.5 + Math.random() * 0.4 : 0.45 + Math.random() * 0.35),
           maxLife: 0.8
         });
       }
@@ -1451,7 +1497,7 @@
       const w = st.worm;
       w.level = Math.max(1, Math.round(level));
       const vis = levelToVisuals(w.level, st.stage.bossLevel);
-      w.segmentCount = vis.segCount;
+      w.segmentCount = vis.longSegs;
       w.bodyScale = vis.bodyScale;
     }
 
@@ -1542,13 +1588,13 @@
 
       const c = st.comboCount;
       const giant = victim.level > w.level;
-      const text = giant ? '거물 사냥! 👑'
-        : c >= 10 ? 'GODLIKE! ⚡' // 콤보 수는 왼쪽에 따로 나온다
-          : c >= 7 ? `${c}x RAMPAGE! 🔥`
-            : c >= 4 ? `${c}x ULTRA! 🔥`
-              : c === 3 ? '3x MEGA! 💥'
-                : c === 2 ? '2x CHOMP! 💥'
-                  : dashing ? '돌진 꿀꺽! ⚡' : BITE_WORDS[st.kills % BITE_WORDS.length];
+      const text = giant ? '거물 사냥!'
+        : c >= 10 ? 'GODLIKE!'
+          : c >= 7 ? `${c}x RAMPAGE!`
+            : c >= 4 ? `${c}x ULTRA!`
+              : c === 3 ? '3x MEGA!'
+                : c === 2 ? '2x CHOMP!'
+                  : dashing ? '돌진 꿀꺽!' : BITE_WORDS[st.kills % BITE_WORDS.length];
       const textColor = giant ? '#FFB703' : (c >= 7 ? '#FF3B5C' : (c >= 3 ? '#FF4FD8' : (c === 2 ? '#40E84B' : '#FFE03D')));
 
       st.earnedCoins += Math.max(12, Math.min(95, Math.round(victim.level * 0.06) + 12));
@@ -1577,7 +1623,7 @@
         },
         onBall: (n) => this.addPlayerLevel((worth * GROWTH.orbShare * 0.85) / n, true),
         onGulp: () => {
-          if (c >= 2 || giant || dashing || power > 0.6) this.addCallout(w.x, w.z, text, `${victim.name} 삼킴!`, textColor, 25 + Math.min(9, c) + power * 4);
+          if (c >= 3 || giant) this.addCallout(w.x, w.z, text, '', textColor, 24 + Math.min(8, c) + power * 3);
           this.finishGulp(color, victim.colors, power, c);
         }
       });
@@ -1767,7 +1813,7 @@
 
       st.shieldCharges--;
       if (st.shieldCharges > 0) {
-        this.addCallout(w.x, w.z, '으악! 🛡️', `방어막 ${st.shieldCharges}개 남음`, '#74E8FF', 25);
+        this.addCallout(w.x, w.z, '으악!', `방어막 ${st.shieldCharges}개 남음`, '#74E8FF', 25);
         return;
       }
       st.stats.rescues++;
@@ -1793,7 +1839,7 @@
       this.addFever(FEVER.perNearMiss);
       this.addPlayerLevel(w.level * 0.02, true);
       this.sound.playNearMiss();
-      this.addCallout(w.x, w.z, '아슬아슬! ⚡', `${rv.name} 회피!`, '#4DE2FF', 26);
+      this.addCallout(w.x, w.z, '아슬아슬!', '', '#4DE2FF', 26);
       this.addShockwave(w.x, w.z, 10, 90, '#4DE2FF', 6, 0.35);
     }
 
@@ -1923,7 +1969,7 @@
           st.invincibleTimer = 1.2;
           st.blinkInvincible = true;
           st.hurtFlash = 0.35;
-          this.addCallout(w.x, w.z, '쾅! 😵', '', '#FF922B', 28);
+          this.addCallout(w.x, w.z, '쾅!', '', '#FF922B', 28);
         }
       }
     }
@@ -1990,7 +2036,8 @@
       st.boosting = false;
       st.speedPadTimer = 0;
       st.bossBannerText = 'BOSS FIGHT';
-      st.bossBannerTimer = 1.35;
+      st.bossBannerTimer = 1.4;
+      st.duel = { stage: 'stare', t: 0, fade: 0.5, hurry: false, bites: 0 };
       st.bossClashProgress = st.worm.level >= st.stage.bossLevel ? 0.25 : 0.14;
       st.bossClashTimer = 0;
 
@@ -1999,26 +2046,26 @@
       this.playHud.classList.add('boss-cinema');
 
       const w = st.worm;
-      if (this.renderer && this.renderer.shiftCamera) this.renderer.shiftCamera(-w.x, 9 - w.z);
       w.x = 0;
       w.z = 9;
       w.angle = -Math.PI / 2;
       w.targetAngle = -Math.PI / 2;
       w.trail = [];
-      for (let i = 0; i <= 330; i++) w.trail.push({ x: Math.sin(i * 0.15) * 0.25, z: w.z + i * 0.14 });
-      sampleTrailSegments(w.trail, w.segmentCount, 0.48 * w.bodyScale, w.segments);
+      for (let i = 0; i <= 330; i++) w.trail.push({ x: Math.sin(i * 0.06) * 0.16, z: w.z + i * 0.14 });
+      sampleTrailSegments(w.trail, w.segmentCount, BODY_GAP * w.bodyScale, w.segments);
 
       const b = st.boss;
       b.alive = true;
+      b.evoScale = b.bodyScale;
+      b.bodyScale = w.bodyScale * (w.level >= st.stage.bossLevel ? 1.06 : 1.28);
+      b.paint = vividPaint(b.colors);
       b.x = 0;
-      b.z = -3.5;
+      b.z = w.z - DUEL_GAP;
       b.angle = Math.PI / 2;
       b.targetAngle = Math.PI / 2;
       b.segCount = b.maxSegCount;
-      b.roarTimer = 2.6;
-      b.trail = [];
-      for (let i = 0; i <= 200; i++) b.trail.push({ x: Math.sin(i * 0.12) * 0.35, z: b.z - i * 0.22 });
-      sampleTrailSegments(b.trail, b.segCount, 0.56 * b.bodyScale, b.segments);
+      b.roarTimer = 3;
+      this.layBossBody(0);
 
       st.foods = [];
       st.pickups = [];
@@ -2029,93 +2076,143 @@
       st.splatters = [];
       for (const rv of st.rivals) rv.alive = false;
 
-      this.addTrauma(0.8);
       this.sound.setBgmLevel(3);
       this.sound.playBossWarning();
-      this.spawnBurstAtWorld(0, 2, '#FFFFFF', 24, 'puff');
-      this.spawnDebris(0, 2, [...b.colors, '#FFFFFF'], 40, 1.2);
       this.updatePlayHUD();
+    }
+
+    layBossBody(wave) {
+      const st = this.state;
+      const b = st.boss;
+      b.trail.length = 0;
+      for (let i = 0; i <= 190; i++) b.trail.push({ x: b.x + Math.sin(i * 0.12 - st.bossClashTimer * 13) * wave * Math.min(1, i / 24), z: b.z - i * 0.26 });
+      sampleTrailSegments(b.trail, b.segCount, 0.56 * b.bodyScale, b.segments);
     }
 
     triggerBossTapSurge() {
       const st = this.state;
       if (!st || !st.bossPhase || st.mode !== 'playing' || !st.boss || !st.boss.alive) return;
-      const b = st.boss;
+      if (st.duel.stage !== 'bite') {
+        st.duel.hurry = true;
+        return;
+      }
       const ratio = st.worm.level / Math.max(1, st.stage.bossLevel);
       const since = st.bossClashTimer - (st.lastBossTap == null ? -1 : st.lastBossTap);
       st.lastBossTap = st.bossClashTimer;
       const gain = (ratio >= 1.0 ? 0.045 : (ratio >= 0.6 ? 0.041 : 0.037)) * Math.max(0.42, Math.min(1, since / 0.3));
       st.bossClashProgress = Math.min(1, st.bossClashProgress + gain);
       const heat = st.bossClashProgress;
-      this.addTrauma(0.24 + heat * 0.3);
+      this.addTrauma(0.2 + heat * 0.24);
       this.hitStop(0.03 + heat * 0.03);
-      st.camPunch = Math.max(st.camPunch, 0.5 + heat * 0.5);
-      st.impactFlash = 0.16;
-      st.worm.biteTimer = 0.45;
-      this.snapShut(0.07, 1, 8 + heat * 8);
-      if (!st.jawSnaps.some((j) => j.life > j.maxLife * 0.55)) this.snapJaws(b.x, b.z, 0.8 + heat * 0.5, 0.24);
-      st.worm.gulpWaves.push({ pos: -0.4, power: 1.35 });
-      if (st.worm.gulpWaves.length > 6) st.worm.gulpWaves.shift();
+      st.camPunch = Math.max(st.camPunch, 0.4 + heat * 0.4);
       this.haptic(25);
+      this.biteBoss(0.6 + heat * 0.5);
+    }
+
+    biteBoss(power) {
+      const st = this.state;
+      const w = st.worm;
+      const b = st.boss;
+      w.biteTimer = 0.45;
+      this.snapShut(0.07, 0.7, 7 + power * 6);
+      w.gulpWaves.push({ pos: -0.4, power: 1.2 });
+      if (w.gulpWaves.length > 6) w.gulpWaves.shift();
       this.sound.playBossChomp();
-      this.addShockwave(b.x, b.z, 22, 130 + heat * 90, heat > 0.75 ? '#FF4FD8' : '#FFE03D', 10, 0.36, true);
-      for (let c = 0; c < 4 && st.suckChunks.length < 40; c++) {
-        const life = 0.22 + c * 0.03;
-        st.suckChunks.push({ sx: b.x + (Math.random() - 0.5) * 3.2, sz: b.z - c * 1.4, color: b.colors[c % b.colors.length], size: 13, life, maxLife: life });
-      }
-      this.spawnDebris(b.x, b.z, [...b.colors, '#FFFFFF'], Math.round(9 + heat * 12), 1.1);
-      this.spawnBurstAtWorld(b.x, b.z, '#FFFFFF', 10, 'puff');
-      this.spawnBurstAtWorld(b.x, b.z, '#FFE066', 8, 'star');
-      this.spawnSplatter(b.x, b.z, b.colors[0] || '#FFD43B', 1.7);
+      this.spawnBurstAtWorld(b.x, b.z, b.paint, Math.round(7 + power * 9), 'drop');
+      this.spawnDebris(b.x, b.z, [...b.colors, '#FFFFFF'], Math.round(4 + power * 5), 1);
+      st.duel.bites++;
+      this.spawnSplatter(w.x + (Math.random() - 0.5) * 7, w.z - 3 + Math.random() * 13, b.paint, 1.3 + power * 0.7);
+    }
+
+    clashWithBoss() {
+      const st = this.state;
+      const w = st.worm;
+      const b = st.boss;
+      st.duel.stage = 'bite';
+      st.duel.t = 0;
+      st.bossClashTimer = 0;
+      this.addTrauma(1);
+      this.haptic(90);
+      this.hitStop(0.09);
+      st.camPunch = 1;
+      this.snapJaws(b.x, b.z, 1.2, 0.34);
+      this.sound.playBite(1);
+      for (const [dx, dz, size] of [[0, 0.5, 2.3], [-3.6, 3.4, 2.1], [3.4, 4.2, 1.9], [-1.5, 8, 2.4], [2.6, -3.4, 1.4], [-4.4, -1.6, 1.3]]) this.spawnSplatter(w.x + dx, w.z + dz, b.paint, size);
+      this.spawnBurstAtWorld(b.x, b.z, b.paint, 26, 'drop');
+      this.biteBoss(1);
     }
 
     updateBossDuel(dt) {
       const st = this.state;
       const w = st.worm;
       const b = st.boss;
+      const d = st.duel;
       const stage = st.stage;
       st.bossClashTimer += dt;
+      d.t += dt;
+      w.angle = -Math.PI / 2;
+      const mouth = 0.95 * w.bodyScale;
+
+      if (d.stage !== 'bite') {
+        if (d.stage === 'stare' && d.t > (d.hurry ? 0.35 : 1.75)) {
+          d.stage = 'charge';
+          d.t = 0;
+          this.sound.playRoar();
+        }
+        const go = d.stage === 'charge' ? Math.min(1, d.t / 0.42) : 0;
+        w.z = 9 + Math.sin(st.bossClashTimer * 5) * 0.12;
+        b.x = Math.sin(st.bossClashTimer * 2.6) * 0.55 * (1 - go);
+        b.z = w.z - DUEL_GAP - Math.sin(st.bossClashTimer * 3.1) * 0.5 * (1 - go) + (DUEL_GAP - mouth) * go * go;
+        this.layBossBody(0.5 * (1 - go));
+        this.layMyBody();
+        if (go >= 1) this.clashWithBoss();
+        return;
+      }
+
       const ratio = w.level / Math.max(1, stage.bossLevel);
-      const drift = ratio >= 1.0 || st.bossClashTimer > 9 ? 0.06 : (ratio >= 0.6 ? -0.01 : -0.02);
+      const drift = ratio >= 1.0 || st.bossClashTimer > 9 ? 0.09 : (ratio >= 0.6 ? -0.01 : -0.02);
       st.bossClashProgress = Math.max(0.02, Math.min(1, st.bossClashProgress + drift * dt));
+      if ((d.chew = (d.chew || 0) - dt) <= 0) {
+        d.chew = 0.42;
+        if (st.bossClashTimer - (st.lastBossTap ?? -1) > 0.3) this.biteBoss(0.35);
+      }
 
       b.roarTimer -= dt;
-      if (b.roarTimer <= 0 && st.bossClashProgress < 0.9) {
+      if (ratio < 1 && b.roarTimer <= 0 && st.bossClashProgress < 0.9) {
         b.roarTimer = 3.2 + Math.random();
         st.bossClashProgress = Math.max(0.05, st.bossClashProgress - 0.04);
         this.addTrauma(0.7);
         st.hurtFlash = 0.28;
         this.sound.playRoar();
-        this.addCallout(b.x, b.z, '크아아앙!!', '더 빨리 연타!', '#FF3B5C', 30);
-        this.addShockwave(b.x, b.z, 30, 260, '#FF3B5C', 12, 0.55);
-        this.addShockwave(b.x, b.z, 20, 190, '#FFFFFF', 6, 0.45);
+        this.addCallout(b.x, b.z, '크아아앙!!', '더 빨리 톡톡!', '#FF3B5C', 30);
+        this.addShockwave(b.x, b.z, 30, 260, '#FFFFFF', 12, 0.55);
       }
 
-      const shiver = 0.45 + st.bossClashProgress * 0.4;
-      const targetZ = 9 - st.bossClashProgress * 18;
+      const heat = st.bossClashProgress;
+      const targetZ = 9 - heat * 3.4;
       w.z += (targetZ - w.z) * Math.min(1, dt * 8);
-      w.x = Math.sin(st.bossClashTimer * 16) * shiver;
-      w.angle = -Math.PI / 2;
-      const wPrev = w.trail[0];
-      if (!wPrev || Math.hypot(w.x - wPrev.x, w.z - wPrev.z) >= 0.1) w.trail.unshift({ x: w.x, z: w.z });
-      if (w.trail.length > 460) w.trail.length = 460;
-      sampleTrailSegments(w.trail, w.segmentCount, 0.48 * w.bodyScale, w.segments);
-
-      b.x = Math.sin(st.bossClashTimer * 14 + 1) * (shiver + 0.05);
-      b.z = w.z - 2.6;
-      const remainSegs = Math.max(3, Math.round(b.maxSegCount * (1 - st.bossClashProgress * 0.72)));
-      if (remainSegs < b.segCount) {
-        b.segCount = remainSegs;
-        this.spawnBurstAtWorld(b.x, b.z, '#FFFFFF', 7, 'puff');
+      w.x = Math.sin(st.bossClashTimer * 19) * (0.1 + heat * 0.16);
+      this.layMyBody();
+      b.x = w.x;
+      b.z = w.z - mouth;
+      const left = Math.max(3, Math.round(b.maxSegCount * (1 - heat * 0.9)));
+      if (left < b.segCount) {
+        b.segCount = left;
         this.addPlayerLevel(Math.max(5, stage.bossLevel * 0.02), true);
+        st.floatAcc = 0;
       }
-      b.trail.length = 0;
-      for (let i = 0; i <= 160; i++) b.trail.push({ x: b.x + Math.sin(i * 0.16 + st.bossClashTimer * 6) * 0.4, z: b.z - i * 0.28 });
-      sampleTrailSegments(b.trail, b.segCount, 0.56 * b.bodyScale, b.segments);
+      this.layBossBody(0.35 + heat * 0.5);
 
       if (st.bossClashProgress >= 0.99) {
         this.handleBossVictory();
       }
+    }
+
+    layMyBody() {
+      const w = this.state.worm;
+      w.trail.length = 0;
+      for (let i = 0; i <= 330; i++) w.trail.push({ x: w.x * Math.max(0, 1 - i / 40) + Math.sin(i * 0.06) * 0.16, z: w.z + i * 0.14 });
+      sampleTrailSegments(w.trail, w.segmentCount, BODY_GAP * w.bodyScale, w.segments);
     }
 
     handleBossVictory() {
@@ -2152,29 +2249,30 @@
           this.addTrauma(1);
           this.haptic(120);
           this.sound.playBite(1);
-          this.spawnSplatter(b.x, b.z, b.colors[0] || '#FFD43B', 2.4);
-          this.addShockwave(b.x, b.z, 24, 260, '#FFFFFF', 12, 0.4, true);
+          this.spawnSplatter(b.x, b.z, b.paint, 2.6);
+          this.spawnBurstAtWorld(b.x, b.z, b.paint, 26, 'drop');
+          this.addShockwave(b.x, b.z, 24, 260, '#FFFFFF', 12, 0.4);
           this.spawnDebris(b.x, b.z, [...b.colors, '#FFFFFF'], 30, 1.4);
         },
         onGulp: () => {
-          this.addCallout(w.x, w.z, '보스 꿀꺽!! 👑', `${b.name} 격파!`, '#FFE03D', 34, 1.7);
+          this.addCallout(w.x, w.z, '보스 꿀꺽!!', `${b.name} 격파!`, '#FFE03D', 34, 1.7);
           this.finishGulp('#FFE03D', b.colors, 1, 6);
           this.addTrauma(1);
           this.haptic(200);
           this.sound.playExplosion(1);
           this.burp(0.95);
-          for (let i = 0; i < 6; i++) {
+          for (let i = 0; i < 4; i++) {
             st.fxQueue.push({ t: i * 0.1, run: () => {
               const ex = w.x + (Math.random() - 0.5) * 9;
               const ez = w.z - 1 - Math.random() * 7;
-              this.addTrauma(0.45);
+              this.addTrauma(0.4);
               this.sound.playExplosion(0.5);
-              this.addShockwave(ex, ez, 20, 210, RAINBOW[i], 12, 0.5, true);
-              this.spawnDebris(ex, ez, [...b.colors, RAINBOW[i], '#FFFFFF'], 26, 1.5);
-              this.spawnBurstAtWorld(ex, ez, '#FFFFFF', 8, 'puff');
+              this.spawnSplatter(ex, ez, b.paint, 1.8);
+              this.spawnBurstAtWorld(ex, ez, i % 2 ? '#FFFFFF' : b.paint, 14, 'drop');
               this.spawnBurstAtWorld(ex, ez, RAINBOW[i], 12, 'rect');
             } });
           }
+          st.fxQueue.push({ t: 0.42, run: () => { st.winFlash = 0.001; } });
         }
       }, { boss: true, beat: 0.085 });
       this.sound.stopBgm();
@@ -2187,18 +2285,18 @@
         if (this.state !== st || st.mode !== 'clear') return;
 
         document.getElementById('clear-badge').textContent = isFinal ? `ALL ${TOTAL_STAGES} CLEAR!` : 'MY SCORE';
-        document.getElementById('ms-rank-text').textContent = `🔥 최고 ${st.stats.maxCombo}콤보`;
-        document.getElementById('ms-kills-text').textContent = `👑 KILLS ${st.kills}`;
+        
+        document.getElementById('ms-kills-text').textContent = st.kills;
         document.getElementById('clear-stars').innerHTML = [1, 2, 3]
           .map((n) => `<span class="big-star ${n <= earnedStars ? 'earned' : ''}">★</span>`)
           .join('');
 
         const skin = this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0];
         const rows = [
-          { name: 'Player', avatar: skin.emoji, score: st.worm.level, isMe: true },
+          { name: 'Player', look: skin, score: st.worm.level, isMe: true },
           ...st.rivals.filter((r) => !r.temp).slice(0, 5).map((r) => ({
             name: r.name,
-            avatar: r.avatar,
+            look: r,
             score: Math.min(Math.max(1, st.worm.level - 5), r.level),
             isMe: false
           }))
@@ -2207,16 +2305,18 @@
         const ords = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
         document.getElementById('ms-board-list').innerHTML = rows.map((row, idx) => `
           <div class="ms-row ${row.isMe ? 'is-me' : ''}">
-            <span class="ms-rank-badge">${ords[idx]}</span>
-            <span class="ms-avatar">${row.avatar}</span>
+            <span class="ms-rank-badge r${idx + 1}">${ords[idx]}</span>
+            <canvas class="ms-avatar" width="96" height="72"></canvas>
             <span class="ms-name">${row.name}</span>
-            <span class="ms-score">🪙 ${row.score.toLocaleString()}</span>
+            <span class="ms-score"><svg class="ic"><use href="#i-coin"/></svg>${row.score.toLocaleString()}</span>
           </div>
         `).join('');
+        document.getElementById('ms-rank-text').textContent = ords[rows.findIndex((row) => row.isMe)];
+        document.querySelectorAll('#ms-board-list canvas').forEach((cv, i) => this.takePhoto(cv, rows[i].look));
 
         document.getElementById('clear-rewards').innerHTML =
-          `<div class="reward-pill">🪙 +${totalCoins.toLocaleString()} COINS · ${st.stage.world.bossName} 격파!</div>`;
-        document.getElementById('btn-modal-next').textContent = isFinal ? '홈으로 🏠' : `NEXT STAGE ${stageId + 1} ▶`;
+          `<div class="reward-pill"><svg class="ic"><use href="#i-coin"/></svg>+${totalCoins.toLocaleString()} · ${st.stage.world.bossName} 격파!</div>`;
+        document.getElementById('btn-modal-next').textContent = isFinal ? '홈으로' : `NEXT STAGE ${stageId + 1}`;
 
         if (unlockedSkin) {
           document.getElementById('special-skin-emoji').textContent = unlockedSkin.emoji;
@@ -2339,10 +2439,10 @@
       const ordinals = ['1st', '2nd', '3rd'];
       this.setText('hud-leaderboard', st.rankInfo.top3.map((row, idx) => `
         <div class="lb-row ${row.isPlayer ? 'is-me' : ''}">
-          ${idx === 0 ? '<span class="lb-crown">👑</span>' : ''}
+          ${idx === 0 ? '<svg class="ic lb-crown"><use href="#i-crown"/></svg>' : ''}
           <span class="lb-pos">${ordinals[idx]}</span>
           <span class="lb-name">${row.name}</span>
-          <span class="lb-lv">${row.level.toLocaleString()}</span>
+          <span class="lb-lv">${row.level >= 1e5 ? `${(row.level / 1000).toFixed(1)}K` : row.level.toLocaleString()}</span>
         </div>
       `).join(''), true);
 
@@ -2375,22 +2475,24 @@
       const bar = document.getElementById('fever-bar');
       bar.classList.toggle('is-fever', fever);
       document.getElementById('fever-fill').style.transform = `scaleX(${gauge / 100})`;
-      this.setText('fever-label', fever ? '🔥 FEVER!! 🔥' : (gauge >= 70 ? '피버 곧 폭발!' : '피버'));
-      this.setText('hud-shields', '🛡️'.repeat(st.shieldCharges));
+      this.setText('fever-label', fever ? 'FEVER!!' : (gauge >= 70 ? '피버 곧 폭발!' : '피버'));
+      const guards = Math.max(3, st.shieldCharges);
+      this.setText('hud-shields', Array.from({ length: guards }, (_, i) => `<svg class="ic ${i < st.shieldCharges ? '' : 'is-out'}"><use href="#i-guard"/></svg>`).join(''), true);
       document.getElementById('hud-shields').classList.toggle('is-last', st.shieldCharges === 1);
     }
 
     updateLobbyIdle(dt, nowMs) {
       const w = this.state.worm;
       const t = nowMs * 0.001;
-      w.x = 0.45 + Math.sin(t * 1.4) * 0.4;
-      w.z = 0.8 + Math.sin(t * 2.4) * 0.3;
-      w.angle = Math.cos(t * 2.4) * 0.14;
+      const len = 4.9;
+      w.x = -2.3 + Math.sin(t * 1.4) * 0.12;
+      w.z = 0.8 + Math.sin(t * 2.4) * 0.12;
+      w.angle = Math.PI + Math.cos(t * 2.4) * 0.08;
       w.trail = [];
-      for (let i = 0; i <= 140; i++) {
-        w.trail.push({ x: w.x - i * 0.095, z: w.z + Math.sin(t * 3.8 - i * 0.14) * 0.56 });
+      for (let i = 0; i * 0.095 < len + 1; i++) {
+        w.trail.push({ x: w.x + i * 0.095, z: w.z + Math.sin(t * 2.6 - i * 0.085) * 0.24 * Math.min(1, i / 30) });
       }
-      sampleTrailSegments(w.trail, w.segmentCount, 0.46 * w.bodyScale, w.segments);
+      sampleTrailSegments(w.trail, Math.min(w.segmentCount, Math.floor(len / (BODY_GAP * w.bodyScale))), BODY_GAP * w.bodyScale, w.segments);
     }
 
     updateFx(dt, realDt) {
@@ -2460,7 +2562,7 @@
 
       st.floatTimer -= realDt;
       if (st.floatAcc > 0 && st.floatTimer <= 0 && this.renderer) {
-        st.floatTimer = 0.14;
+        st.floatTimer = 0.24;
         const sc = this.renderer.worldToScreen(w.x, w.z, 1.2);
         const text = `+${st.floatAcc.toLocaleString()}`;
         const size = st.floatBig ? 23 : 16;
@@ -2668,7 +2770,7 @@
 
       const prev = w.trail[0];
       if (!prev || Math.hypot(w.x - prev.x, w.z - prev.z) >= 0.14) w.trail.unshift({ x: w.x, z: w.z });
-      const spacing = 0.48 * w.bodyScale;
+      const spacing = BODY_GAP * w.bodyScale;
       const maxPts = Math.ceil(((w.segmentCount + 6) * spacing) / 0.14);
       if (w.trail.length > maxPts) w.trail.length = maxPts;
       sampleTrailSegments(w.trail, w.segmentCount, spacing, w.segments, w);
@@ -3096,15 +3198,16 @@
       if (!this.renderer) return;
       if (this.currentView === 'wardrobe' && this.previewCanvas) {
         const skin = this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0];
-        this.renderer.drawDragonPreview2D(this.previewCanvas.getContext('2d'), this.previewCanvas.width, this.previewCanvas.height, skin, nowMs * 0.001);
+        this.renderer.drawPortrait(this.previewCanvas, skin, 'lie', nowMs * 0.001);
       }
       if (this.pendingSpecialSkin) {
         const spCanvas = document.getElementById('special-skin-canvas');
         if (spCanvas && !document.getElementById('modal-special').classList.contains('hidden')) {
-          this.renderer.drawDragonPreview2D(spCanvas.getContext('2d'), spCanvas.width, spCanvas.height, this.pendingSpecialSkin, nowMs * 0.001);
+          this.renderer.drawPortrait(spCanvas, this.pendingSpecialSkin, 'photo', nowMs * 0.001);
         }
       }
       if (!this.state) return;
+      if (this.photoQueue.length && this.state.mode !== 'playing') this.photoQueue.shift()();
       if (this.state.mode !== 'lobby') this.drawRadar(nowMs);
       this.renderer.render(this.state, nowMs);
     }
