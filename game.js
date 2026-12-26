@@ -102,6 +102,7 @@
           hatId: p.hatId || 'crown',
           ownedSkins: Array.isArray(p.ownedSkins) ? p.ownedSkins : [],
           speedMode: SPEED_PRESETS[p.speedMode] ? p.speedMode : 'normal',
+          cameraMode: p.cameraMode === 'angled' ? 'angled' : 'overhead',
           unlockAll: Boolean(p.unlockAll),
           bgmOn: p.bgmOn !== false,
           sfxOn: p.sfxOn !== false
@@ -117,6 +118,7 @@
       hatId: 'crown',
       ownedSkins: [],
       speedMode: 'normal',
+      cameraMode: 'overhead',
       unlockAll: false,
       bgmOn: true,
       sfxOn: true
@@ -329,11 +331,18 @@
       });
 
       const camBtn = document.getElementById('btn-sheet-cam');
+      const syncCamBtn = () => {
+        const m = this.progress.cameraMode === 'angled' ? 'angled' : 'overhead';
+        if (this.renderer) this.renderer.cameraMode = m;
+        camBtn.textContent = m === 'overhead' ? '📷 기본 시점 (위에서 보기)' : '📷 3D 입체 각도 (낮게 보기)';
+      };
+      syncCamBtn();
       camBtn.addEventListener('click', () => {
         this.sound.playClick();
         if (this.renderer && this.renderer.toggleCameraMode) {
-          const m = this.renderer.toggleCameraMode();
-          camBtn.textContent = m === 'overhead' ? '📷 기본 시점 (영상 각도)' : '📷 3D 입체 각도';
+          this.progress.cameraMode = this.renderer.toggleCameraMode();
+          saveProgress(this.progress);
+          syncCamBtn();
         }
       });
 

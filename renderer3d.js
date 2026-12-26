@@ -2424,24 +2424,30 @@
         rate = this.duelSeen === state.duel ? 7 : 999;
         this.duelSeen = state.duel;
       } else {
+        const angled = this.cameraMode === 'angled';
         const lead = Math.min(1.7, (w.speedNow || 0) / Math.max(1, state.stage.baseSpeed));
         const aheadX = Math.cos(w.angle) * lead * (portrait ? 1.5 : 3.4);
-        const aheadZ = Math.sin(w.angle) * lead * (portrait ? 4.2 : 2.4);
+        const aheadZ = Math.sin(w.angle) * lead * (portrait ? (angled ? 3.2 : 4.2) : 2.4);
         this.camFocus.x += (w.x + aheadX - this.camFocus.x) * ease(9);
         this.camFocus.z += (w.z + aheadZ - this.camFocus.z) * ease(9);
-        const base = (this.cameraMode === 'angled' ? 31 : 36) * (portrait ? 1.36 : 1.02);
-        const dist = base * this.smoothZoom * (1 + Math.max(0, w.bodyScale - 1) * 0.34);
-        const halfH = dist * Math.tan((BASE_FOV * Math.PI) / 360);
-        this.viewR = Math.hypot(halfH * 1.1, halfH * this.camera.aspect) * 1.12 + 3;
+        const base = (angled ? 23.5 : 36) * (portrait ? (angled ? 1.24 : 1.36) : 1.02);
+        const dist = base * this.smoothZoom * (1 + Math.max(0, w.bodyScale - 1) * (angled ? 0.28 : 0.34));
+        const pitchDeg = angled ? 36 : 66;
+        const pitch = (pitchDeg * Math.PI) / 180;
+        const camFov = angled ? 50 : BASE_FOV;
+        const halfH = dist * Math.tan((camFov * Math.PI) / 360);
+        this.viewR = angled
+          ? Math.min(115, Math.max(58, (dist * Math.sin(pitch)) / Math.tan(((pitchDeg - camFov * 0.5) * Math.PI) / 180) * 0.72))
+          : Math.hypot(halfH * 1.1, halfH * this.camera.aspect) * 1.12 + 3;
         const d = dist * (1 - this.punch * 0.15 + (state.camKick || 0) * 0.03);
-        const pitch = ((this.cameraMode === 'angled' ? 54 : 66) * Math.PI) / 180;
         pos.set(this.camFocus.x, d * Math.sin(pitch), this.camFocus.z + d * Math.cos(pitch));
-        look.set(this.camFocus.x, 0, this.camFocus.z);
+        look.set(this.camFocus.x, angled ? 0.65 : 0, this.camFocus.z - (angled ? 2.2 : 0));
       }
       this.camPosSmooth.lerp(pos, ease(rate));
       this.camLookSmooth.lerp(look, ease(rate));
 
-      const fovGoal = BASE_FOV + (isLobby ? 0 : (fast ? 8 : 0) + (fever ? 5 : 0) + (isBossDuel ? 4 : 0));
+      const modeFov = !isLobby && !isBossDuel && this.cameraMode === 'angled' ? 50 : BASE_FOV;
+      const fovGoal = modeFov + (isLobby ? 0 : (fast ? 8 : 0) + (fever ? 5 : 0) + (isBossDuel ? 4 : 0));
       this.fov += (fovGoal - this.fov) * ease(fovGoal > this.fov ? 9 : 4);
       const fov = this.fov - this.punch * 5.5 + (state.camKick || 0) * 3.5;
       if (Math.abs(this.camera.fov - fov) > 0.02) {
