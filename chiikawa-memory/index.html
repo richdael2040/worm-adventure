@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="치이카와 메모리" />
+  <meta name="theme-color" content="#ffeef5" />
+  <title>치이카와 메모리 카드</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="bg-cloud bg-cloud-1"></div>
+    <div class="bg-cloud bg-cloud-2"></div>
+    <div class="bg-sparkle bg-sp-1">✦</div>
+    <div class="bg-sparkle bg-sp-2">♥</div>
+    <div class="bg-sparkle bg-sp-3">✦</div>
+  </div>
+
+  <div class="app-shell">
+    <section id="screen-home" class="screen screen-home" aria-label="메인 화면">
+      <header class="home-top">
+        <button id="btn-open-dex" class="dex-pill" type="button" aria-label="치이카와 앨범 열기">
+          <span class="dex-icon" aria-hidden="true">🎀</span>
+          <span>도감 <strong id="home-dex-count">0</strong>/<span id="home-dex-total">36</span></span>
+        </button>
+        <div class="home-top-right">
+          <button id="btn-home-bgm" class="icon-btn" type="button" aria-label="배경음악 켜기/끄기">
+            <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+          </button>
+          <button id="btn-home-sound" class="icon-btn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
+        </div>
+      </header>
+
+      <div class="home-hero">
+        <div class="hero-sprites" aria-hidden="true">
+          <img src="sprites/momonga.png" alt="" class="hero-char hc-1" />
+          <img src="sprites/hachiware.png" alt="" class="hero-char hc-2" />
+          <img src="sprites/chiikawa.png" alt="" class="hero-char hc-main" />
+          <img src="sprites/usagi.png" alt="" class="hero-char hc-3" />
+          <img src="sprites/kurimanju.png" alt="" class="hero-char hc-4" />
+        </div>
+        <h1 class="game-title">
+          <span class="title-main">치이카와</span>
+          <span class="title-sub">메모리 카드</span>
+        </h1>
+      </div>
+
+      <div class="mode-section">
+        <div class="mode-tabs" role="tablist" aria-label="게임 모드">
+          <button class="mode-tab active" data-mode="solo" role="tab" aria-selected="true" type="button">
+            <span class="mode-emoji">⭐</span> 솔로
+          </button>
+          <button class="mode-tab" data-mode="time" role="tab" aria-selected="false" type="button">
+            <span class="mode-emoji">⏱</span> 타임어택
+          </button>
+          <button class="mode-tab" data-mode="versus" role="tab" aria-selected="false" type="button">
+            <span class="mode-emoji">👥</span> 2인 대전
+          </button>
+        </div>
+        <p id="mode-desc" class="mode-desc">치이카와 친구들의 짝을 맞춰 별 3개에 도전해요!</p>
+      </div>
+
+      <div class="season-section">
+        <div id="season-tabs" class="season-tabs" role="tablist" aria-label="치이카와 시즌 팩"></div>
+      </div>
+
+      <div class="diff-grid" role="radiogroup" aria-label="난이도 선택">
+        <button class="diff-card" data-diff="easy" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-easy" aria-hidden="true">🎀</span>
+            <span class="diff-stars" id="stars-easy">☆☆☆</span>
+          </div>
+          <div class="diff-name">쉬움</div>
+          <div class="diff-meta">3×4 · 12장</div>
+          <div class="diff-best" id="best-easy">기록 없음</div>
+        </button>
+
+        <button class="diff-card active" data-diff="normal" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-normal" aria-hidden="true">🌙</span>
+            <span class="diff-stars" id="stars-normal">☆☆☆</span>
+          </div>
+          <div class="diff-name">보통</div>
+          <div class="diff-meta">4×4 · 16장</div>
+          <div class="diff-best" id="best-normal">기록 없음</div>
+        </button>
+
+        <button class="diff-card" data-diff="hard" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-hard" aria-hidden="true">⭐</span>
+            <span class="diff-stars" id="stars-hard">☆☆☆</span>
+          </div>
+          <div class="diff-name">어려움</div>
+          <div class="diff-meta">4×5 · 20장</div>
+          <div class="diff-best" id="best-hard">기록 없음</div>
+        </button>
+
+        <button class="diff-card" data-diff="master" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-master" aria-hidden="true">🍑</span>
+            <span class="diff-stars" id="stars-master">☆☆☆</span>
+          </div>
+          <div class="diff-name">마스터</div>
+          <div class="diff-meta">4×6 · 24장</div>
+          <div class="diff-best" id="best-master">기록 없음</div>
+        </button>
+
+        <button class="diff-card" data-diff="champion" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-champion" aria-hidden="true">🍀</span>
+            <span class="diff-stars" id="stars-champion">☆☆☆</span>
+          </div>
+          <div class="diff-name">챔피언</div>
+          <div class="diff-meta">5×6 · 30장</div>
+          <div class="diff-best" id="best-champion">기록 없음</div>
+        </button>
+
+        <button class="diff-card" data-diff="legend" type="button">
+          <div class="diff-card-top">
+            <span class="mini-emblem emb-legend" aria-hidden="true">👑</span>
+            <span class="diff-stars" id="stars-legend">☆☆☆</span>
+          </div>
+          <div class="diff-name">전설</div>
+          <div class="diff-meta">6×6 · 36장</div>
+          <div class="diff-best" id="best-legend">기록 없음</div>
+        </button>
+      </div>
+
+      <div class="home-cta-wrap">
+        <button id="btn-start-game" class="btn-primary btn-start" type="button">
+          <span class="start-star" aria-hidden="true">✨</span>
+          <span>게임 시작!</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="screen-play" class="screen screen-play hidden" aria-label="게임 화면">
+      <header class="play-hud">
+        <button id="btn-back-home" class="icon-btn hud-btn" type="button" aria-label="홈으로">🏠</button>
+
+        <div id="hud-solo-stats" class="hud-stats">
+          <div class="stat-pill" id="pill-time">
+            <span class="stat-ico">⏱</span>
+            <span id="hud-time" class="stat-val">00:00</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-ico">🔄</span>
+            <span id="hud-moves" class="stat-val">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-ico">💖</span>
+            <span id="hud-pairs" class="stat-val">0/8</span>
+          </div>
+        </div>
+
+        <div id="hud-versus-stats" class="hud-versus hidden">
+          <div id="vs-p1" class="vs-pill vs-p1 active">
+            <span class="vs-dot"></span>
+            <span class="vs-label">1P</span>
+            <strong id="vs-score-1" class="vs-num">0</strong>
+          </div>
+          <span class="vs-sep">VS</span>
+          <div id="vs-p2" class="vs-pill vs-p2">
+            <span class="vs-dot"></span>
+            <span class="vs-label">2P</span>
+            <strong id="vs-score-2" class="vs-num">0</strong>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-play-bgm" class="icon-btn hud-btn" type="button" aria-label="배경음악 켜기/끄기">
+            <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+          </button>
+          <button id="btn-play-sound" class="icon-btn hud-btn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
+          <button id="btn-restart" class="icon-btn hud-btn" type="button" aria-label="다시 시작">↻</button>
+        </div>
+      </header>
+
+      <div id="status-bar" class="status-bar">
+        <div id="peek-bar-track" class="peek-bar-track hidden">
+          <div id="peek-bar-fill" class="peek-bar-fill"></div>
+        </div>
+        <div id="status-text" class="status-text">같은 치이카와 친구를 찾아보세요!</div>
+        <div id="combo-chip" class="combo-chip hidden">💖 2콤보</div>
+      </div>
+
+      <main id="card-board" class="card-board" data-diff="normal" aria-label="치이카와 카드 보드"></main>
+
+      <footer class="play-footer">
+        <div id="footer-solo" class="footer-solo">
+          <button id="btn-hint" class="action-btn btn-hint" type="button">
+            <span class="action-ico">💡</span>
+            <span>힌트</span>
+            <span id="hint-count" class="badge-count">2</span>
+          </button>
+
+          <div class="score-pill">
+            <span class="score-label">점수</span>
+            <strong id="hud-score" class="score-num">0</strong>
+          </div>
+
+          <button id="btn-peek" class="action-btn btn-peek" type="button">
+            <span class="action-ico">👀</span>
+            <span>잠깐 보기</span>
+            <span id="peek-count" class="badge-count">1</span>
+          </button>
+        </div>
+
+        <div id="footer-versus" class="footer-versus hidden">
+          <span id="vs-turn-banner" class="vs-turn-banner turn-p1">🩷 1P 차례 · 맞추면 한 번 더!</span>
+          <span id="vs-remain" class="vs-remain">남은 짝 8</span>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+  <div id="modal-result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+
+      <div id="result-badge" class="result-badge">STAGE CLEAR!</div>
+      <h2 id="result-title" class="result-title">친구들 모두 찾았어요!</h2>
+
+      <div id="result-stars" class="result-stars" aria-label="획득한 별">
+        <span class="r-star">★</span>
+        <span class="r-star">★</span>
+        <span class="r-star">★</span>
+      </div>
+
+      <div id="result-new-best" class="new-best hidden">🏆 최고 기록 경신!</div>
+
+      <div class="result-stats-grid" id="result-stats-grid">
+        <div class="r-stat">
+          <span class="r-stat-lbl" id="r-lbl-1">걸린 시간</span>
+          <strong class="r-stat-val" id="r-val-1">00:24</strong>
+        </div>
+        <div class="r-stat">
+          <span class="r-stat-lbl" id="r-lbl-2">시도 횟수</span>
+          <strong class="r-stat-val" id="r-val-2">12회</strong>
+        </div>
+        <div class="r-stat">
+          <span class="r-stat-lbl" id="r-lbl-3">최고 콤보</span>
+          <strong class="r-stat-val" id="r-val-3">4콤보</strong>
+        </div>
+      </div>
+
+      <div id="result-score-row" class="result-score-row">
+        <span>최종 점수</span>
+        <strong id="r-score">1,450점</strong>
+      </div>
+
+      <div id="result-new-dex" class="result-new-dex hidden">
+        <div class="new-dex-title">🎀 도감에 새로 모인 친구들!</div>
+        <div id="result-new-dex-list" class="new-dex-list"></div>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-result-next" class="btn-primary" type="button">다음 단계 ▶</button>
+        <div class="result-sub-actions">
+          <button id="btn-result-retry" class="btn-secondary" type="button">다시 도전</button>
+          <button id="btn-result-home" class="btn-secondary" type="button">홈으로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-dex" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dex-title">
+    <div class="modal-card dex-card">
+      <div class="dex-header">
+        <div>
+          <h2 id="dex-title" class="dex-title">치이카와 도감</h2>
+          <p class="dex-sub">카드를 맞춰 만난 친구들이 모여요 (<strong id="dex-modal-count">0</strong>/<span id="dex-modal-total">36</span>)</p>
+        </div>
+        <button id="btn-close-dex" class="icon-btn dex-close" type="button" aria-label="도감 닫기">✕</button>
+      </div>
+      <div id="dex-season-tabs" class="dex-season-tabs" role="tablist" aria-label="도감 시즌 필터"></div>
+      <div id="dex-grid" class="dex-grid"></div>
+    </div>
+  </div>
+
+  <script src="chiikawa-data.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+  <script src="web.js"></script>
+</body>
+</html>

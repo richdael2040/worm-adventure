@@ -158,10 +158,10 @@
       this.preloadSprites();
     }
 
-    getSeasonPool(seasonId = this.selectedSeason) {
+    getSeasonPool(seasonId = this.selectedSeason, minNeeded = 18) {
       if (!seasonId || seasonId === 'all') return POKEMON_LIST;
       const list = POKEMON_LIST.filter((p) => p.season === seasonId);
-      return list.length >= 12 ? list : POKEMON_LIST;
+      return list.length >= minNeeded ? list : POKEMON_LIST;
     }
 
     buildSeasonTabs() {
@@ -211,7 +211,13 @@
       if (s.mode === 'time') {
         return s.timeLeftSec <= 15 ? 'hurry' : 'time';
       }
-      if (s.mode === 'versus' || s.diff === 'hard' || s.diff === 'master') {
+      if (
+        s.mode === 'versus' ||
+        s.diff === 'hard' ||
+        s.diff === 'master' ||
+        s.diff === 'champion' ||
+        s.diff === 'legend'
+      ) {
         return 'playB';
       }
       return 'playA';
@@ -438,7 +444,7 @@
     }
 
     pickPokemon(pairCount) {
-      const pool = this.getSeasonPool(this.selectedSeason);
+      const pool = this.getSeasonPool(this.selectedSeason, pairCount);
       const caughtSet = new Set(this.save.caught);
       const uncaught = shuffle(pool.filter((p) => !caughtSet.has(p.id)));
       const caught = shuffle(pool.filter((p) => caughtSet.has(p.id)));
