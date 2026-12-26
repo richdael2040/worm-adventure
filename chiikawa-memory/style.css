@@ -90,7 +90,7 @@ body {
   max-width: 460px;
   height: 100svh;
   height: var(--app-h, 100svh);
-  padding-top: max(10px, env(safe-area-inset-top));
+  padding-top: calc(22px + env(safe-area-inset-top));
   padding-right: max(10px, env(safe-area-inset-right));
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
   padding-left: max(10px, env(safe-area-inset-left));
@@ -179,36 +179,7 @@ button > * {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
   flex-shrink: 0;
-}
-
-.home-top-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.switch-pill {
-  text-decoration: none;
-  border: 2px solid rgba(92, 138, 230, 0.42);
-  background: linear-gradient(135deg, #eef4ff 0%, #fff8dc 100%);
-  color: #243e8a;
-  border-radius: 999px;
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 900;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  box-shadow: 0 3px 8px rgba(108, 132, 190, 0.14);
-  transition: transform 0.12s ease;
-}
-
-.switch-pill:active {
-  transform: scale(0.95);
 }
 
 .home-top-right {
