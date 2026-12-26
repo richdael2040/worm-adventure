@@ -2106,8 +2106,8 @@
         if (b.boss) this.drawSwallowed(this.bossVisual, b, t);
         else this.updateSnakeVisual(this.bossVisual, b, {
           colors: b.colors, t, rainbow: false, crown: false,
-          jaw: isBossDuel ? (state.duel.stage === 'charge' ? 0.28 : (state.duel.stage === 'bite' && !state.duel.win ? 0.95 : 0.05 + Math.abs(Math.sin(t * 2.4)) * 0.08)) : 0.1,
-          aura: isBossDuel ? 0 : 0.35, shield: false, frozen: false, tremble: false, duel: isBossDuel
+          jaw: isBossDuel ? (state.duel.stage === 'charge' ? 0.28 : (state.duel.stage === 'bite' && !state.duel.win ? 0.95 : 0.05 + Math.abs(Math.sin(t * 2.4)) * 0.08)) : (b.biteTimer > 0 ? 0.85 : 0.1),
+          aura: isBossDuel ? 0 : (b.biteTimer > 0 ? 0.85 : 0.35), shield: false, frozen: false, tremble: false, duel: isBossDuel
         });
         if (isBossDuel && (b.boss || (state.duel.stage === 'bite' && state.duel.win))) this.bossVisual.head.visible = false;
       } else if (this.bossVisual) {

@@ -12,24 +12,36 @@
   const DIFFICULTY_PRESETS = {
     easy: {
       icon: '😊', label: '쉬움',
-      preyShare: 0.72, rivalSpeed: 1.00, chaseDist: 12, chaseSpeed: 0.94,
+      bossMult: 1.00, preyShare: 0.72, rivalSpeed: 1.00, turnRate: 4.2,
+      chaseDist: 12, chaseSpeed: 0.94, leadSec: 0,
+      lungeDist: 0, lungeSpeed: 1.00, lungeSec: 0, lungeCd: 5.0,
+      fleeSpeed: 1.05, bossChaseDist: 0, bossSpeed: 0.62, bossDist: 145,
+      extraRivals: 0, rivalCapMult: 0.95, matchPlayerSpeed: 0,
       growthMult: 1.00, startLvBonus: 0.06, startSpeedSec: 14, startMagnetSec: 14,
-      pickupCount: 5, shieldShare: 0.55, spawnGrace: 2.0, bodyHitSegs: 4,
+      pickupCount: 5, shieldShare: 0.55, shieldSec: 10, spawnGrace: 2.0, bodyHitSegs: 4,
       skillShots: 6, coinMult: 1.0
     },
     normal: {
       icon: '🔥', label: '보통',
-      preyShare: 0.66, rivalSpeed: 1.04, chaseDist: 14, chaseSpeed: 0.96,
-      growthMult: 0.96, startLvBonus: 0.04, startSpeedSec: 7, startMagnetSec: 10,
-      pickupCount: 4, shieldShare: 0.45, spawnGrace: 1.8, bodyHitSegs: 5,
-      skillShots: 6, coinMult: 1.25
+      bossMult: 1.25, preyShare: 0.54, rivalSpeed: 1.04, turnRate: 5.6,
+      chaseDist: 24, chaseSpeed: 1.02, leadSec: 0.30,
+      lungeDist: 13, lungeSpeed: 1.18, lungeSec: 0.65, lungeCd: 4.4,
+      fleeSpeed: 1.12, bossChaseDist: 34, bossSpeed: 0.82, bossDist: 112,
+      extraRivals: 5, rivalCapMult: 1.05, matchPlayerSpeed: 0.02,
+      growthMult: 0.84, startLvBonus: 0.02, startSpeedSec: 5, startMagnetSec: 6,
+      pickupCount: 2, shieldShare: 0.40, shieldSec: 7, spawnGrace: 1.6, bodyHitSegs: 8,
+      skillShots: 4, coinMult: 1.4
     },
     hard: {
       icon: '💀', label: '어려움',
-      preyShare: 0.60, rivalSpeed: 1.07, chaseDist: 15, chaseSpeed: 0.98,
-      growthMult: 0.95, startLvBonus: 0, startSpeedSec: 0, startMagnetSec: 0,
-      pickupCount: 2, shieldShare: 0.35, spawnGrace: 1.5, bodyHitSegs: 6,
-      skillShots: 4, coinMult: 1.6
+      bossMult: 1.50, preyShare: 0.44, rivalSpeed: 1.09, turnRate: 6.6,
+      chaseDist: 30, chaseSpeed: 1.03, leadSec: 0.44,
+      lungeDist: 15, lungeSpeed: 1.20, lungeSec: 0.75, lungeCd: 3.2,
+      fleeSpeed: 1.18, bossChaseDist: 48, bossSpeed: 0.92, bossDist: 92,
+      extraRivals: 10, rivalCapMult: 1.20, matchPlayerSpeed: 0.028,
+      growthMult: 0.76, startLvBonus: 0, startSpeedSec: 0, startMagnetSec: 0,
+      pickupCount: 1, shieldShare: 0.30, shieldSec: 5, spawnGrace: 1.4, bodyHitSegs: 14,
+      skillShots: 2, coinMult: 2.0
     }
   };
 
@@ -412,7 +424,9 @@
           this.progress.difficulty = btn.dataset.diff;
           saveProgress(this.progress);
           this.syncDifficultyButtons();
-          this.applyDifficultyToState();
+          this.applyDifficultyToState(Boolean(this.state && this.state.mode === 'lobby'));
+          if (this.currentView === 'lobby') this.renderLobbyUI();
+          else if (this.currentView === 'map') this.renderMapScreen();
         });
       });
 
@@ -635,6 +649,16 @@
       return DIFFICULTY_PRESETS[this.progress.difficulty] || DIFFICULTY_PRESETS.normal;
     }
 
+    getBossLevel(stage, diff = this.getDiff()) {
+      const base = stage.baseBossLevel || stage.bossLevel;
+      return Math.round(base * (diff.bossMult || 1));
+    }
+
+    rivalSpeedScale(diff = this.getDiff()) {
+      const upLv = (this.progress.upgrades && this.progress.upgrades.speed) || 1;
+      return (diff.rivalSpeed || 1) * (1 + (upLv - 1) * (diff.matchPlayerSpeed || 0));
+    }
+
     syncDifficultyButtons() {
       const mode = DIFFICULTY_PRESETS[this.progress.difficulty] ? this.progress.difficulty : 'normal';
       document.querySelectorAll('[data-diff]').forEach((el) => {
@@ -648,19 +672,30 @@
       const d = this.getDiff();
       const changed = st.diff !== d;
       st.diff = d;
-      if (rebuildLobby && changed) {
+      const newBossLv = this.getBossLevel(st.stage, d);
+      st.stage.bossLevel = newBossLv;
+      st.stage.rivalCount = (st.stage.baseRivalCount || st.stage.rivalCount) + (d.extraRivals || 0);
+      if (st.boss) {
+        st.boss.level = newBossLv;
+        st.boss.speed = st.stage.baseSpeed * (d.bossSpeed || 0.62) * (1 + ((this.progress.upgrades.speed || 1) - 1) * (d.matchPlayerSpeed || 0));
+      }
+      if (rebuildLobby) {
         st.rivals = [];
         for (let i = 0; i < st.stage.rivalCount; i++) st.rivals.push(this.createRival(i));
         st.pickups = [];
         this.streamPickups();
+        this.updateLeaderboard();
         return;
       }
+      const rScale = this.rivalSpeedScale(d);
       for (const rv of st.rivals) {
         const factor = rv.speedFactor || 0.75;
-        rv.speed = st.stage.baseSpeed * factor * d.rivalSpeed;
+        rv.speed = st.stage.baseSpeed * factor * rScale;
       }
+      while (st.rivals.length < st.stage.rivalCount) st.rivals.push(this.createRival(st.rivals.length));
       if (st.pickups.length > d.pickupCount) st.pickups.length = d.pickupCount;
       else this.streamPickups();
+      if (changed && st.mode === 'playing') this.updatePlayHUD();
     }
 
     syncSpeedButtons() {
@@ -724,12 +759,13 @@
 
     renderLobbyUI() {
       const stage = this.state ? this.state.stage : this.WG.STAGES[Math.min(TOTAL_STAGES - 1, this.progress.unlockedStage - 1)];
+      const curBossLv = this.getBossLevel(stage);
       document.getElementById('title-coin-count').textContent = this.progress.coins.toLocaleString();
       document.getElementById('lobby-star-count').textContent = getTotalStars(this.progress);
       document.getElementById('title-progress-badge').textContent = `${stage.id}. ${stage.world.name}`;
-      document.getElementById('title-boss-badge').textContent = `BOSS Lv.${stage.bossLevel.toLocaleString()}`;
+      document.getElementById('title-boss-badge').textContent = `BOSS Lv.${curBossLv.toLocaleString()}`;
       document.getElementById('milestone-track').innerHTML = this.WG.STAGES.slice(stage.id - 1, stage.id + 2)
-        .map((s, i) => `<span class="ms-chest ${i === 0 ? 'current' : ''}"><svg class="ic"><use href="#i-chest"/></svg><b>Lv.${s.bossLevel.toLocaleString()}</b></span>`).join('<span class="ms-line"></span>');
+        .map((s, i) => `<span class="ms-chest ${i === 0 ? 'current' : ''}"><svg class="ic"><use href="#i-chest"/></svg><b>Lv.${this.getBossLevel(s).toLocaleString()}</b></span>`).join('<span class="ms-line"></span>');
 
       this.takePhoto(document.getElementById('lobby-skin-face'), this.WG.SKINS.find((s) => s.id === this.progress.skinId) || this.WG.SKINS[0]);
       const grid = document.getElementById('upgrade-grid');
@@ -819,7 +855,7 @@
           btn.innerHTML = `
             <span class="stage-num">${unlocked ? st.id : '🔒'}</span>
             <span class="stage-name">${st.title}</span>
-            <span class="stage-boss-tag">👹 Lv${st.bossLevel.toLocaleString()}</span>
+            <span class="stage-boss-tag">👹 Lv${this.getBossLevel(st).toLocaleString()}</span>
             <span class="stage-stars">${starsHtml}</span>
           `;
           if (unlocked) {
@@ -994,7 +1030,15 @@
     }
 
     buildStageState(stageId, initialMode) {
-      const stage = this.WG.ensureStageLayout(this.WG.STAGES.find((s) => s.id === stageId) || this.WG.STAGES[0]);
+      const rawStage = this.WG.ensureStageLayout(this.WG.STAGES.find((s) => s.id === stageId) || this.WG.STAGES[0]);
+      const diff = this.getDiff();
+      const stage = {
+        ...rawStage,
+        baseBossLevel: rawStage.bossLevel,
+        baseRivalCount: rawStage.rivalCount,
+        bossLevel: this.getBossLevel(rawStage, diff),
+        rivalCount: rawStage.rivalCount + (diff.extraRivals || 0)
+      };
       const world = stage.world;
       document.body.style.background = world.groundColor;
 
@@ -1005,9 +1049,10 @@
       for (let i = 0; i <= 420; i++) initTrail.push({ x: -i * 0.11, z: Math.sin(i * 0.16) * 0.35 });
 
       const bossAngle = Math.random() * Math.PI * 2;
-      const bossDist = 145;
+      const bossDist = diff.bossDist || 145;
       const bossScale = 2.15;
       const bossSegs = 36;
+      const bossUpSpd = 1 + ((this.progress.upgrades.speed || 1) - 1) * (diff.matchPlayerSpeed || 0);
       const boss = {
         name: world.bossName,
         colors: world.bossColors,
@@ -1018,11 +1063,12 @@
         z: Math.sin(bossAngle) * bossDist,
         angle: bossAngle + Math.PI / 2,
         targetAngle: bossAngle + Math.PI / 2,
-        speed: stage.baseSpeed * 0.62,
+        speed: stage.baseSpeed * (diff.bossSpeed || 0.62) * bossUpSpd,
         bodyScale: bossScale,
         segCount: bossSegs,
         maxSegCount: bossSegs,
         aiTimer: 0.4,
+        biteTimer: 0,
         roarTimer: 0,
         trail: [],
         segments: []
@@ -1034,7 +1080,7 @@
 
       const st = {
         stage,
-        diff: this.getDiff(),
+        diff,
         skinId: this.progress.skinId,
         hatId: this.progress.hatId,
         mode: initialMode, // 'lobby' | 'playing' | 'paused' | 'clear' | 'gameover'
@@ -1307,16 +1353,18 @@
       const r = Math.random();
       let mult;
       if (r < d.preyShare) mult = 0.25 + Math.random() * 0.62;
-      else if (r < d.preyShare + (1 - d.preyShare) * 0.72) mult = 1.12 + Math.random() * 0.48;
-      else mult = 1.65 + Math.random() * 0.85;
-      return Math.max(2, Math.min(Math.round(st.stage.bossLevel * 0.95), Math.round(p * mult)));
+      else if (r < d.preyShare + (1 - d.preyShare) * 0.68) mult = 1.15 + Math.random() * 0.55;
+      else mult = 1.75 + Math.random() * 1.05;
+      const cap = Math.round(st.stage.bossLevel * (d.rivalCapMult || 0.95));
+      return Math.max(2, Math.min(cap, Math.round(p * mult)));
     }
 
     createRival(index) {
       const st = this.state;
       const stage = st.stage;
+      const diff = st.diff || this.getDiff();
       const style = RIVAL_STYLES[index % RIVAL_STYLES.length];
-      const speedFactor = 0.68 + (index % 4) * 0.05;
+      const speedFactor = 0.72 + (index % 4) * 0.05;
       const rv = {
         id: this.nextEntityId++,
         name: RIVAL_NAMES[index % RIVAL_NAMES.length],
@@ -1327,17 +1375,20 @@
         spikeColor: style.spike,
         splatterColor: style.splatter,
         speedFactor,
-        speed: stage.baseSpeed * speedFactor * (st.diff ? st.diff.rivalSpeed : 1),
+        speed: stage.baseSpeed * speedFactor * this.rivalSpeedScale(diff),
+        lungeTimer: 0,
+        lungeCd: 1.5 + Math.random() * 2.5,
         segments: []
       };
-      const near = index < 15;
-      const a = (index / 15) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-      const level = near && index % 5 < 4
+      const near = index < 15 + (diff.extraRivals || 0);
+      const a = (index / Math.max(15, 15 + (diff.extraRivals || 0))) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const preySlots = diff.preyShare >= 0.7 ? 4 : (diff.preyShare >= 0.5 ? 2 : 1);
+      const level = near && index % 5 < preySlots
         ? Math.max(2, Math.round(st.worm.level * (0.28 + Math.random() * 0.48)))
         : this.rollRivalLevel();
       const d = near
-        ? (level > st.worm.level ? 42 + Math.random() * 18 : 20 + (index % 5) * 11 + Math.random() * 6)
-        : 110 + Math.sqrt(Math.random()) * (stage.radius - 130);
+        ? (level > st.worm.level ? 44 + Math.random() * 22 : 20 + (index % 5) * 11 + Math.random() * 6)
+        : 105 + Math.sqrt(Math.random()) * (stage.radius - 125);
       this.placeRival(rv, Math.cos(a) * d, Math.sin(a) * d, Math.random() * Math.PI * 2, level);
       return rv;
     }
@@ -1346,6 +1397,7 @@
       const vis = levelToVisuals(level, this.state.stage.bossLevel);
       Object.assign(rv, {
         alive: true, isLeader: false, respawnTimer: 0, biteTimer: 0, frozenTimer: 0,
+        lungeTimer: 0, lungeCd: 1.2 + Math.random() * 2.0,
         x, z, angle, targetAngle: angle, aiTimer: Math.random() * 0.3, level,
         segCount: vis.segCount, bodyScale: vis.bodyScale,
         mode: 'roam', far: false
@@ -1355,7 +1407,8 @@
     }
 
     growRival(rv, amount) {
-      const cap = this.state.stage.bossLevel * 0.95;
+      const d = this.state.diff || this.getDiff();
+      const cap = this.state.stage.bossLevel * (d.rivalCapMult || 0.95);
       if (rv.level >= cap) return;
       rv.level = Math.round(Math.min(cap, rv.level + Math.max(1, amount)));
       const vis = levelToVisuals(rv.level, this.state.stage.bossLevel);
@@ -1366,9 +1419,10 @@
     streamRivals() {
       const st = this.state;
       const w = st.worm;
-      const ringMin = Math.max(44, this.viewRadius() * 1.15);
-      const ringMax = ringMin + 32;
-      const target = 15 + Math.round(Math.min(1, st.stage.id / 50) * 5);
+      const d = st.diff || this.getDiff();
+      const ringMin = Math.max(40, this.viewRadius() * 1.1);
+      const ringMax = ringMin + 30;
+      const target = 15 + (d.extraRivals || 0) + Math.round(Math.min(1, st.stage.id / 50) * 5);
       const spare = [];
       let near = 0;
       for (let i = st.rivals.length - 1; i >= 0; i--) {
@@ -2465,7 +2519,7 @@
         this.sound.playPowerup();
         this.addShockwave(pk.x, pk.z, 8, 80, pk.kind === 'shield' ? '#4DE2FF' : '#FFE066', 6, 0.32);
         if (pk.kind === 'shield') {
-          st.shieldTimer = 10;
+          st.shieldTimer = (st.diff && st.diff.shieldSec) || 10;
           this.addFloatingWordAtWorld(pk.x, pk.z, '🛡️ 방어막!', '#74E8FF', 21);
         } else {
           st.magnetBoostTimer = 10;
@@ -2515,16 +2569,28 @@
       const w = st.worm;
       const b = st.boss;
       if (!b.alive) return false;
+      const diffCfg = st.diff || this.getDiff();
       const pd = Math.hypot(w.x - b.x, w.z - b.z);
-      b.aiTimer -= dt;
-      if (b.aiTimer <= 0) {
-        b.aiTimer = 0.6;
-        if (pd > 150) b.targetAngle = Math.atan2(w.z - b.z, w.x - b.x) + (Math.random() - 0.5) * 0.6;
-        else if (Math.hypot(b.x, b.z) > st.stage.radius - 20) b.targetAngle = Math.atan2(-b.z, -b.x);
-        else b.targetAngle = b.angle + (Math.random() - 0.5) * 0.9;
+      if (b.biteTimer > 0) b.biteTimer = Math.max(0, b.biteTimer - dt);
+      const bossHunting = w.level < b.level && diffCfg.bossChaseDist > 0 && pd < diffCfg.bossChaseDist && st.invincibleTimer <= 0;
+      if (bossHunting) {
+        const lead = Math.min(0.4, pd / Math.max(10, b.speed * 1.6));
+        const tx = w.x + Math.cos(w.angle) * w.speedNow * lead;
+        const tz = w.z + Math.sin(w.angle) * w.speedNow * lead;
+        b.targetAngle = Math.atan2(tz - b.z, tx - b.x);
+        if (pd < 18) b.biteTimer = Math.max(b.biteTimer, 0.25);
+      } else {
+        b.aiTimer -= dt;
+        if (b.aiTimer <= 0) {
+          b.aiTimer = 0.6;
+          if (pd > 135) b.targetAngle = Math.atan2(w.z - b.z, w.x - b.x) + (Math.random() - 0.5) * 0.5;
+          else if (Math.hypot(b.x, b.z) > st.stage.radius - 20) b.targetAngle = Math.atan2(-b.z, -b.x);
+          else b.targetAngle = b.angle + (Math.random() - 0.5) * 0.9;
+        }
       }
-      const catchUp = pd > 190 ? 2.4 : 1;
-      b.angle += Math.max(-1.8 * dt, Math.min(1.8 * dt, wrapAngleDiff(b.targetAngle, b.angle)));
+      const catchUp = pd > 175 ? 2.4 : (bossHunting ? 1.12 : 1);
+      const bossTurn = bossHunting ? (diffCfg.turnRate ? diffCfg.turnRate * 0.52 : 2.8) : 1.8;
+      b.angle += Math.max(-bossTurn * dt, Math.min(bossTurn * dt, wrapAngleDiff(b.targetAngle, b.angle)));
       b.x += Math.cos(b.angle) * b.speed * catchUp * dt;
       b.z += Math.sin(b.angle) * b.speed * catchUp * dt;
       const bp = b.trail[0];
@@ -2625,20 +2691,36 @@
       const stage = st.stage;
       const toPlayer = Math.atan2(w.z - rv.z, w.x - rv.x);
       let speedMul = 1;
-      const turn = 4.2;
-
       const diffCfg = st.diff || this.getDiff();
+      const turn = diffCfg.turnRate || 4.2;
+
+      if (rv.lungeTimer > 0) rv.lungeTimer = Math.max(0, rv.lungeTimer - dt);
+      if (rv.lungeCd > 0) rv.lungeCd = Math.max(0, rv.lungeCd - dt);
+
       if (rv.frozenTimer > 0) {
         speedMul = 0.15;
-      } else if (edible && rv.pd < 13) {
-        speedMul = 1.05;
-        rv.targetAngle = toPlayer + Math.PI + Math.sin(st.elapsedPlayTime * 4 + rv.id) * 0.35;
+        rv.lungeTimer = 0;
+      } else if (edible && rv.pd < 15) {
+        speedMul = diffCfg.fleeSpeed || 1.05;
+        rv.targetAngle = toPlayer + Math.PI + Math.sin(st.elapsedPlayTime * 5 + rv.id) * 0.45;
       } else if (!edible && rv.level > w.level && rv.pd < diffCfg.chaseDist && st.invincibleTimer <= 0) {
-        speedMul = diffCfg.chaseSpeed;
-        rv.targetAngle = toPlayer;
-      } else if ((rv.aiTimer -= dt) <= 0) {
-        rv.aiTimer = 0.3 + Math.random() * 0.25;
-        this.steerRoaming(rv, active);
+        const lead = diffCfg.leadSec ? Math.min(diffCfg.leadSec, rv.pd / Math.max(8, rv.speed * 1.4)) : 0;
+        const tx = w.x + Math.cos(w.angle) * w.speedNow * lead;
+        const tz = w.z + Math.sin(w.angle) * w.speedNow * lead;
+        rv.targetAngle = Math.atan2(tz - rv.z, tx - rv.x);
+        if (diffCfg.lungeDist > 0 && rv.pd < diffCfg.lungeDist && rv.lungeCd <= 0 && Math.abs(wrapAngleDiff(rv.targetAngle, rv.angle)) < 0.85) {
+          rv.lungeTimer = diffCfg.lungeSec || 0.75;
+          rv.lungeCd = diffCfg.lungeCd || 4.0;
+          rv.biteTimer = Math.max(rv.biteTimer, rv.lungeTimer + 0.18);
+        }
+        rv.mode = rv.lungeTimer > 0 ? 'lunge' : 'roam';
+        speedMul = rv.lungeTimer > 0 ? (diffCfg.lungeSpeed || 1.15) : diffCfg.chaseSpeed;
+      } else {
+        rv.mode = 'roam';
+        if ((rv.aiTimer -= dt) <= 0) {
+          rv.aiTimer = 0.3 + Math.random() * 0.25;
+          this.steerRoaming(rv, active);
+        }
       }
 
       if (Math.hypot(rv.x, rv.z) > stage.radius - 12) rv.targetAngle = Math.atan2(-rv.z, -rv.x);
