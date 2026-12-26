@@ -11,19 +11,19 @@
 
     ensureContext() {
       if (this.muted) return null;
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
-        try {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
           this.ctx = new AC();
-        } catch (e) {
-          return null;
         }
+        if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !document.hidden) {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      } catch (e) {
+        return null;
       }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-      return this.ctx;
     }
 
     unlock() {
@@ -43,21 +43,23 @@
     tone(freq, dur, type = 'triangle', vol = 0.14, delay = 0, freqEnd = null) {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      const now = ctx.currentTime + delay;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (freqEnd !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
-      }
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(vol, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
+      try {
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (freqEnd !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
     }
 
     flip() {

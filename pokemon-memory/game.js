@@ -44,6 +44,54 @@
     return a;
   }
 
+  function bindTap(el, handler) {
+    if (!el) return;
+    let sx = 0;
+    let sy = 0;
+    let tracking = false;
+    let lastTouchAt = 0;
+
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      tracking = true;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+
+    el.addEventListener('touchcancel', () => {
+      tracking = false;
+    }, { passive: true });
+
+    el.addEventListener('touchend', (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      if (Math.hypot(t.clientX - sx, t.clientY - sy) > 28) return;
+      if (el.disabled) return;
+      lastTouchAt = performance.now();
+      if (e.cancelable) e.preventDefault();
+      handler(e);
+    }, { passive: false });
+
+    el.addEventListener('click', (e) => {
+      if (performance.now() - lastTouchAt < 550) return;
+      if (el.disabled) return;
+      handler(e);
+    });
+  }
+
+  function syncViewportHeight() {
+    const vv = window.visualViewport;
+    const h = vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+    if (h > 200) {
+      document.documentElement.style.setProperty('--app-h', `${Math.floor(h)}px`);
+    }
+  }
+
   class PokemonMemoryGame {
     constructor() {
       this.save = loadSave();
@@ -85,6 +133,14 @@
       this.cardEls = [];
       this.audioUnlocked = false;
 
+      syncViewportHeight();
+      window.addEventListener('resize', syncViewportHeight);
+      window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 150));
+      window.addEventListener('pageshow', syncViewportHeight);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+
       this.bindUI();
       this.syncSoundButtons();
       this.renderHome();
@@ -106,9 +162,11 @@
 
     bindUI() {
       document.addEventListener('pointerdown', () => this.unlockAudioOnce(), { passive: true });
+      document.addEventListener('touchstart', () => this.unlockAudioOnce(), { passive: true });
 
       document.querySelectorAll('.mode-tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        bindTap(btn, () => {
+          this.unlockAudioOnce();
           this.sound.tap();
           this.selectedMode = btn.dataset.mode;
           this.renderHome();
@@ -116,33 +174,37 @@
       });
 
       document.querySelectorAll('.diff-card').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        bindTap(btn, () => {
+          this.unlockAudioOnce();
           this.sound.tap();
           this.selectedDiff = btn.dataset.diff;
           this.renderHome();
         });
       });
 
-      $('btn-start-game').addEventListener('click', () => {
+      bindTap($('btn-start-game'), () => {
+        this.unlockAudioOnce();
         this.sound.tap();
         this.startGame(this.selectedMode, this.selectedDiff);
       });
 
       const toggleMute = () => {
+        this.unlockAudioOnce();
         this.save.muted = !this.save.muted;
         this.sound.setMuted(this.save.muted);
         writeSave(this.save);
         this.syncSoundButtons();
         if (!this.save.muted) this.sound.tap();
       };
-      $('btn-home-sound').addEventListener('click', toggleMute);
-      $('btn-play-sound').addEventListener('click', toggleMute);
+      bindTap($('btn-home-sound'), toggleMute);
+      bindTap($('btn-play-sound'), toggleMute);
 
-      $('btn-open-dex').addEventListener('click', () => {
+      bindTap($('btn-open-dex'), () => {
+        this.unlockAudioOnce();
         this.sound.tap();
         this.openDex();
       });
-      $('btn-close-dex').addEventListener('click', () => {
+      bindTap($('btn-close-dex'), () => {
         this.sound.tap();
         $('modal-dex').classList.add('hidden');
       });
@@ -152,30 +214,30 @@
         }
       });
 
-      $('btn-back-home').addEventListener('click', () => {
+      bindTap($('btn-back-home'), () => {
         this.sound.tap();
         this.goHome();
       });
-      $('btn-restart').addEventListener('click', () => {
+      bindTap($('btn-restart'), () => {
         this.sound.tap();
         this.startGame(this.state.mode, this.state.diff);
       });
-      $('btn-hint').addEventListener('click', () => this.useHint());
-      $('btn-peek').addEventListener('click', () => this.useItemPeek());
+      bindTap($('btn-hint'), () => this.useHint());
+      bindTap($('btn-peek'), () => this.useItemPeek());
 
-      $('btn-result-next').addEventListener('click', () => {
+      bindTap($('btn-result-next'), () => {
         this.sound.tap();
         const cfg = DIFFICULTIES[this.state.diff];
         $('modal-result').classList.add('hidden');
         const nextDiff = this.state.mode === 'versus' ? this.state.diff : (cfg.next || this.state.diff);
         this.startGame(this.state.mode, nextDiff);
       });
-      $('btn-result-retry').addEventListener('click', () => {
+      bindTap($('btn-result-retry'), () => {
         this.sound.tap();
         $('modal-result').classList.add('hidden');
         this.startGame(this.state.mode, this.state.diff);
       });
-      $('btn-result-home').addEventListener('click', () => {
+      bindTap($('btn-result-home'), () => {
         this.sound.tap();
         $('modal-result').classList.add('hidden');
         this.goHome();
