@@ -1,48 +1,170 @@
 (function (global) {
   'use strict';
 
-  const EVO_AT = [0.8, 1.04, 1.36];
+  const EVO_AT = [0.78, 1.02, 1.32];
   const evoOf = (scale) => (scale < EVO_AT[0] ? 0 : scale < EVO_AT[1] ? 1 : scale < EVO_AT[2] ? 2 : 3);
 
   const BODY = {
-    spiky: ['plate', 3], rainbow: ['plate', 3], angel: ['plate', 3], tiger: ['plate', 2], scales: ['plate', 2],
-    diamond: ['plate', 1], heart: ['plate', 1], star: ['plate', 1], cow: ['plate', 0], sprinkle: ['plate', 0],
-    spotted: ['plate', 2], crystal: ['crystal', 3], armor: ['armor', 2], ribs: ['armor', 1],
-    dots: ['bead', 0], watermelon: ['bead', 0], python: ['bead', 0], beach: ['bead', 0], cane: ['tube', 0]
+    spiky: ['plate', 3], rainbow: ['plate', 3], angel: ['plate', 3], scales: ['plate', 3],
+    inferno: ['plate', 3], imperial: ['plate', 3],
+    diamondback: ['plate', 2], tiger: ['plate', 2], spotted: ['plate', 2],
+    diamond: ['plate', 1], heart: ['plate', 1], star: ['plate', 1], franky: ['plate', 1],
+    cow: ['plate', 0], sprinkle: ['plate', 0],
+    crystal: ['crystal', 3], jade: ['crystal', 3], galaxy: ['crystal', 3],
+    armor: ['armor', 3], aztec: ['armor', 3], sunset: ['armor', 3], ribs: ['armor', 2], boss: ['boss', 3],
+    dots: ['bead', 0], watermelon: ['bead', 0], python: ['plate', 1], beach: ['bead', 0], cane: ['tube', 0]
   };
   const bodyOf = (pattern) => BODY[pattern] || BODY.scales;
 
   const U_SPIKE = 0.945;
   const U_WHITE = 0.985;
 
-  class Facets {
+  class MeshBuilder {
     constructor() {
       this.pos = [];
       this.nor = [];
       this.uv = [];
+      this.idx = [];
     }
 
-    tri(a, b, c, ua, ub, uc, inside) {
+    flatTri(a, b, c, ua, ub, uc, inside) {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
       const len = Math.hypot(...n);
       if (len < 1e-9) return;
-      n = n.map((k) => k / len);
-      const mid = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3 - inside[k]);
+      n = [n[0] / len, n[1] / len, n[2] / len];
+      const mid = [(a[0] + b[0] + c[0]) / 3 - inside[0], (a[1] + b[1] + c[1]) / 3 - inside[1], (a[2] + b[2] + c[2]) / 3 - inside[2]];
       const flip = n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] < 0;
       const order = flip ? [[a, ua], [c, uc], [b, ub]] : [[a, ua], [b, ub], [c, uc]];
-      if (flip) n = n.map((k) => -k);
+      if (flip) n = [-n[0], -n[1], -n[2]];
+      const base = this.pos.length / 3;
       for (const [p, t] of order) {
-        this.pos.push(...p);
-        this.nor.push(...n);
-        this.uv.push(...t);
+        this.pos.push(p[0], p[1], p[2]);
+        this.nor.push(n[0], n[1], n[2]);
+        this.uv.push(t[0], t[1]);
       }
+      this.idx.push(base, base + 1, base + 2);
     }
 
-    quad(a, b, c, d, ua, ub, uc, ud, inside) {
-      this.tri(a, b, c, ua, ub, uc, inside);
-      this.tri(a, c, d, ua, uc, ud, inside);
+    flatQuad(a, b, c, d, ua, ub, uc, ud, inside) {
+      this.flatTri(a, b, c, ua, ub, uc, inside);
+      this.flatTri(a, c, d, ua, uc, ud, inside);
+    }
+
+    smoothLoft(rows, opts = {}) {
+      const { w = 0.62, h = 0.46, zMin = -0.68, zMax = 0.62, cy = 0, uFixed = null, vFixed = null, caps = true, sharp = false } = opts;
+      const full = rows.map(([z, half]) => {
+        const right = half.map(([x, y]) => [x, y, z]);
+        const left = half.slice().reverse().filter(([x]) => x > 0.001).map(([x, y]) => [-x, y, z]);
+        return [...right, ...left];
+      });
+      const R = full.length;
+      const N = full[0].length;
+      const uvOf = (p, rowIdx) => {
+        if (uFixed != null) return [uFixed, vFixed != null ? vFixed(rowIdx, R) : (p[2] - zMin) / Math.max(1e-5, zMax - zMin)];
+        return [skinU(p[0], p[1] - cy, w, h), Math.max(0, Math.min(1, (p[2] - zMin) / Math.max(1e-5, zMax - zMin)))];
+      };
+      const ringCenter = (ring) => [0, ring.reduce((s, p) => s + p[1], 0) / N, ring[0][2]];
+
+      if (sharp) {
+        for (let r = 0; r < R - 1; r++) {
+          const A = full[r];
+          const B = full[r + 1];
+          const ca = ringCenter(A);
+          const cb = ringCenter(B);
+          const inside = [0, (ca[1] + cb[1]) / 2, (ca[2] + cb[2]) / 2];
+          for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N;
+            const t = [uvOf(A[i], r), uvOf(A[j], r), uvOf(B[j], r + 1), uvOf(B[i], r + 1)];
+            if (uFixed == null && Math.max(...t.map((k) => k[0])) - Math.min(...t.map((k) => k[0])) > 0.5) t.forEach((k) => { k[0] = 0.02; });
+            this.flatQuad(A[i], A[j], B[j], B[i], ...t, inside);
+          }
+        }
+      } else {
+        const base = this.pos.length / 3;
+        const gridPos = [];
+        const gridNor = [];
+        for (let r = 0; r < R; r++) {
+          for (let i = 0; i <= N; i++) {
+            const p = full[r][i % N];
+            let [u, v] = uvOf(p, r);
+            if (uFixed == null) {
+              if (i === 0 && p[0] <= 0.002 && p[1] < cy) u = 0.9;
+              else if (i === N && p[0] <= 0.002 && p[1] < cy) u = 0.0;
+              else if (i === N) u = u > 0.45 ? u - 0.9 : u;
+            }
+            this.pos.push(p[0], p[1], p[2]);
+            this.uv.push(u, v);
+            gridPos.push(p);
+            gridNor.push([0, 0, 0]);
+          }
+        }
+        const stride = N + 1;
+        for (let r = 0; r < R - 1; r++) {
+          const ca = ringCenter(full[r]);
+          const cb = ringCenter(full[r + 1]);
+          const inside = [0, (ca[1] + cb[1]) / 2, (ca[2] + cb[2]) / 2];
+          for (let i = 0; i < N; i++) {
+            const i00 = r * stride + i;
+            const i01 = r * stride + i + 1;
+            const i11 = (r + 1) * stride + i + 1;
+            const i10 = (r + 1) * stride + i;
+            const a = gridPos[i00], b = gridPos[i01], c = gridPos[i11], d = gridPos[i10];
+            const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+            let len = Math.hypot(...n);
+            if (len < 1e-9) {
+              const f1 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+              const f2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+              n = [f1[1] * f2[2] - f1[2] * f2[1], f1[2] * f2[0] - f1[0] * f2[2], f1[0] * f2[1] - f1[1] * f2[0]];
+              len = Math.hypot(...n) || 1;
+            }
+            n = [n[0] / len, n[1] / len, n[2] / len];
+            const mid = [(a[0] + b[0] + c[0] + d[0]) / 4 - inside[0], (a[1] + b[1] + c[1] + d[1]) / 4 - inside[1], (a[2] + b[2] + c[2] + d[2]) / 4 - inside[2]];
+            const flip = n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] < 0;
+            if (flip) n = [-n[0], -n[1], -n[2]];
+            for (const id of [i00, i01, i11, i10]) {
+              gridNor[id][0] += n[0];
+              gridNor[id][1] += n[1];
+              gridNor[id][2] += n[2];
+            }
+            if (flip) {
+              this.idx.push(base + i00, base + i11, base + i01, base + i00, base + i10, base + i11);
+            } else {
+              this.idx.push(base + i00, base + i01, base + i11, base + i00, base + i11, base + i10);
+            }
+          }
+        }
+        for (let r = 0; r < R; r++) {
+          const a = gridNor[r * stride];
+          const b = gridNor[r * stride + N];
+          const sx = a[0] + b[0], sy = a[1] + b[1], sz = a[2] + b[2];
+          a[0] = b[0] = sx; a[1] = b[1] = sy; a[2] = b[2] = sz;
+        }
+        for (const n of gridNor) {
+          const l = Math.hypot(n[0], n[1], n[2]) || 1;
+          this.nor.push(n[0] / l, n[1] / l, n[2] / l);
+        }
+      }
+
+      if (caps) {
+        const dirSign = full[0][0][2] < full[R - 1][0][2] ? 1 : -1;
+        for (const [ring, side, rIdx] of [[full[0], 1, 0], [full[R - 1], -1, R - 1]]) {
+          const c = ringCenter(ring);
+          const inside = [0, c[1], c[2] + side * dirSign];
+          const uc = uvOf(c, rIdx);
+          for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N;
+            let u1 = uvOf(ring[i], rIdx);
+            let u2 = uvOf(ring[j], rIdx);
+            if (uFixed == null && Math.abs(u1[0] - u2[0]) > 0.5) { u1 = [0.02, u1[1]]; u2 = [0.02, u2[1]]; }
+            this.flatTri(c, ring[i], ring[j], uc, u1, u2, inside);
+          }
+        }
+      }
+      return this;
     }
 
     build() {
@@ -51,7 +173,7 @@
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-      g.setIndex(Array.from({ length: this.pos.length / 3 }, (_, i) => i));
+      g.setIndex(this.idx);
       return g;
     }
   }
@@ -60,56 +182,85 @@
     return 0.45 + (Math.atan2(x / w, y / h) / Math.PI) * 0.45;
   }
 
-  function loft(out, rows, opts = {}) {
-    const { w = 0.62, h = 0.46, zMin = -0.6, zMax = 0.6, cy = 0 } = opts;
-    const full = rows.map(([z, half]) => {
-      const right = half.map(([x, y]) => [x, y, z]);
-      const left = half.slice().reverse().filter(([x]) => x > 0.001).map(([x, y]) => [-x, y, z]);
-      return [...right, ...left];
-    });
-    const n = full[0].length;
-    const uv = (p) => [skinU(p[0], p[1] - cy, w, h), (p[2] - zMin) / (zMax - zMin)];
-    const center = (ring) => [0, ring.reduce((s, p) => s + p[1], 0) / n, ring[0][2]];
-    for (let r = 0; r < full.length - 1; r++) {
-      const A = full[r];
-      const B = full[r + 1];
-      const ca = center(A);
-      const cb = center(B);
-      const inside = [0, (ca[1] + cb[1]) / 2, (ca[2] + cb[2]) / 2];
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const t = [A[i], A[j], B[j], B[i]].map(uv);
-        if (Math.max(...t.map((k) => k[0])) - Math.min(...t.map((k) => k[0])) > 0.5) t.forEach((k) => { k[0] = 0.02; });
-        out.quad(A[i], A[j], B[j], B[i], ...t, inside);
+  function curvedHorn(out, pts, v0 = 0.55, v1 = 1.0, uVal = U_SPIKE) {
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const norm = (v) => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const rings = [];
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      const prev = pts[Math.max(0, k - 1)];
+      const next = pts[Math.min(pts.length - 1, k + 1)];
+      const tan = norm([next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]]);
+      const ref = Math.abs(tan[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+      const side = norm(cross(tan, ref));
+      const up = norm(cross(side, tan));
+      const ra = p[3];
+      const rs = p[4];
+      const ring = [];
+      const sides = 6;
+      for (let i = 0; i < sides; i++) {
+        const ang = (i / sides) * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        ring.push([
+          p[0] + up[0] * ca * ra + side[0] * sa * rs,
+          p[1] + up[1] * ca * ra + side[1] * sa * rs,
+          p[2] + up[2] * ca * ra + side[2] * sa * rs
+        ]);
       }
+      rings.push(ring);
     }
-    if (opts.caps !== false) {
-      for (const [ring, side] of [[full[0], 1], [full[full.length - 1], -1]]) {
-        const c = center(ring);
-        const inside = [0, c[1], c[2] + side * (full[0][0][2] < full[full.length - 1][0][2] ? 1 : -1)];
-        for (let i = 0; i < n; i++) {
-          const j = (i + 1) % n;
-          out.tri(c, ring[i], ring[j], uv(c), uv(ring[i]), uv(ring[j]), inside);
+    const M = pts.length;
+    for (let k = 0; k < M - 1; k++) {
+      const A = rings[k];
+      const B = rings[k + 1];
+      const va = v0 + (v1 - v0) * (k / (M - 1));
+      const vb = v0 + (v1 - v0) * ((k + 1) / (M - 1));
+      const inside = [
+        (pts[k][0] + pts[k + 1][0]) * 0.5,
+        (pts[k][1] + pts[k + 1][1]) * 0.5,
+        (pts[k][2] + pts[k + 1][2]) * 0.5
+      ];
+      const last = k === M - 2 && pts[M - 1][3] < 0.015;
+      const tip = [pts[M - 1][0], pts[M - 1][1], pts[M - 1][2]];
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6;
+        if (last) {
+          out.flatTri(A[i], A[j], tip, [uVal, va], [uVal, va], [uVal, v1], inside);
+        } else {
+          out.flatQuad(A[i], A[j], B[j], B[i], [uVal, va], [uVal, va], [uVal, vb], [uVal, vb], inside);
         }
       }
     }
-    return out;
   }
 
-  function thorn(out, base, dir, length, wide, thick, v0, v1) {
-    const L = Math.hypot(...dir);
-    const d = dir.map((k) => k / L);
-    const tip = base.map((k, i) => k + d[i] * length);
+  function ridgeBlade(out, base, dir, length, wide, thick, v0, v1, uVal = U_SPIKE) {
+    const L = Math.hypot(...dir) || 1;
+    const d = [dir[0] / L, dir[1] / L, dir[2] / L];
+    const mid = [base[0] + d[0] * length * 0.45, base[1] + d[1] * length * 0.45, base[2] + d[2] * length * 0.45];
+    const tip = [base[0] + d[0] * length, base[1] + d[1] * length, base[2] + d[2] * length];
     let along = [0, 0, 1];
     const dot = d[2];
-    along = along.map((k, i) => k - d[i] * dot);
+    along = [along[0] - d[0] * dot, along[1] - d[1] * dot, along[2] - d[2] * dot];
     const al = Math.hypot(...along) || 1;
-    along = along.map((k) => k / al);
+    along = [along[0] / al, along[1] / al, along[2] / al];
     const side = [d[1] * along[2] - d[2] * along[1], d[2] * along[0] - d[0] * along[2], d[0] * along[1] - d[1] * along[0]];
-    const at = (p, q) => base.map((k, i) => k + along[i] * wide * p + side[i] * thick * q);
-    const ring = [at(1, 0), at(0, 1), at(-1, 0), at(0, -1)];
-    const inside = base.map((k, i) => k + d[i] * length * 0.3);
-    for (let i = 0; i < 4; i++) out.tri(ring[i], ring[(i + 1) % 4], tip, [U_SPIKE, v0], [U_SPIKE, v0], [U_SPIKE, v1], inside);
+    const ringAt = (c, w, th) => [
+      [c[0] + along[0] * w, c[1] + along[1] * w, c[2] + along[2] * w],
+      [c[0] + side[0] * th, c[1] + side[1] * th, c[2] + side[2] * th],
+      [c[0] - along[0] * w * 0.72, c[1] - along[1] * w * 0.72, c[2] - along[2] * w * 0.72],
+      [c[0] - side[0] * th, c[1] - side[1] * th, c[2] - side[2] * th]
+    ];
+    const r0 = ringAt(base, wide, thick);
+    const r1 = ringAt(mid, wide * 0.56, thick * 0.62);
+    const vm = (v0 + v1) * 0.5;
+    const in0 = [base[0] + d[0] * length * 0.22, base[1] + d[1] * length * 0.22, base[2] + d[2] * length * 0.22];
+    const in1 = [base[0] + d[0] * length * 0.66, base[1] + d[1] * length * 0.66, base[2] + d[2] * length * 0.66];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      out.flatQuad(r0[i], r0[j], r1[j], r1[i], [uVal, v0], [uVal, v0], [uVal, vm], [uVal, vm], in0);
+      out.flatTri(r1[i], r1[j], tip, [uVal, vm], [uVal, vm], [uVal, v1], in1);
+    }
   }
 
   function inflate(geo, d) {
@@ -117,17 +268,17 @@
     const p = g.attributes.position;
     const nor = geo.attributes.normal;
     const sum = new Map();
-    const key = (i) => `${Math.round(p.getX(i) * 500)}_${Math.round(p.getY(i) * 500)}_${Math.round(p.getZ(i) * 500)}`;
+    const key = (i) => `${Math.round(p.getX(i) * 400)}_${Math.round(p.getY(i) * 400)}_${Math.round(p.getZ(i) * 400)}`;
     for (let i = 0; i < p.count; i++) {
       const k = key(i);
       const s = sum.get(k) || [0, 0, 0, new Set()];
-      const n = [nor.getX(i), nor.getY(i), nor.getZ(i)];
-      const nk = n.map((v) => Math.round(v * 20)).join();
+      const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
+      const nk = `${Math.round(nx * 16)},${Math.round(ny * 16)},${Math.round(nz * 16)}`;
       if (!s[3].has(nk)) {
         s[3].add(nk);
-        s[0] += n[0];
-        s[1] += n[1];
-        s[2] += n[2];
+        s[0] += nx;
+        s[1] += ny;
+        s[2] += nz;
       }
       sum.set(k, s);
     }
@@ -141,179 +292,426 @@
   }
 
   const SECTION = {
-    plate: [[0.3, -0.38], [0.57, -0.2], [0.63, 0.1], [0.45, 0.37], [0.2, 0.46]],
-    crystal: [[0.28, -0.38], [0.6, -0.1], [0.5, 0.26], [0, 0.54]],
-    armor: [[0.46, -0.38], [0.64, -0.24], [0.66, 0.2], [0.5, 0.42], [0.24, 0.45]]
+    plate: [
+      [0.0, -0.34], [0.34, -0.31], [0.60, -0.10], [0.62, 0.14],
+      [0.46, 0.35], [0.22, 0.47], [0.0, 0.50]
+    ],
+    crystal: [
+      [0.0, -0.34], [0.32, -0.30], [0.64, 0.0],
+      [0.46, 0.32], [0.0, 0.55]
+    ],
+    armor: [
+      [0.0, -0.34], [0.40, -0.33], [0.67, -0.06],
+      [0.64, 0.24], [0.38, 0.44], [0.0, 0.46]
+    ],
+    boss: [
+      [0.0, -0.35], [0.36, -0.32], [0.68, -0.04],
+      [0.64, 0.22], [0.42, 0.42], [0.0, 0.54]
+    ]
   };
+
   const STATIONS = {
-    plate: [[-0.62, 1.03], [-0.36, 1.05], [0.3, 0.93], [0.6, 0.78]],
-    crystal: [[-0.64, 0.94], [-0.42, 1.1], [0.2, 0.92], [0.6, 0.7]],
-    armor: [[-0.54, 0.98], [-0.44, 1.06], [0.28, 1.04], [0.4, 0.9], [0.62, 0.72]]
+    plate:   [[-0.68, 0.90, 0.96], [-0.46, 1.05, 1.04], [0.24, 0.98, 0.98], [0.66, 0.78, 0.80]],
+    crystal: [[-0.68, 0.86, 0.94], [-0.42, 1.08, 1.06], [0.26, 0.94, 0.95], [0.66, 0.72, 0.76]],
+    armor:   [[-0.64, 0.92, 0.96], [-0.44, 1.08, 1.06], [0.28, 1.00, 1.00], [0.66, 0.74, 0.78]],
+    boss:    [[-0.70, 0.92, 0.96], [-0.46, 1.08, 1.06], [0.26, 0.98, 0.99], [0.68, 0.78, 0.82]]
   };
 
   function buildSegment(shape, spikes) {
-    const out = new Facets();
+    const THREE = global.THREE;
     if (shape === 'bead' || shape === 'tube') {
-      const THREE = global.THREE;
       const g = shape === 'bead'
-        ? new THREE.SphereGeometry(0.6, 14, 10)
-        : new THREE.CylinderGeometry(0.56, 0.56, 1.02, 14, 1).rotateX(Math.PI / 2);
+        ? new THREE.SphereGeometry(0.6, 16, 12)
+        : new THREE.CylinderGeometry(0.56, 0.56, 1.12, 16, 1).rotateX(Math.PI / 2);
       if (shape === 'bead') g.rotateX(Math.PI / 2);
-      g.translate(0, 0.08, 0);
+      g.translate(0, 0.1, 0);
       const p = g.attributes.position;
       const uv = g.attributes.uv;
-      for (let i = 0; i < p.count; i++) uv.setXY(i, skinU(p.getX(i), p.getY(i) - 0.08, 0.6, 0.6), Math.max(0, Math.min(1, (p.getZ(i) + 0.6) / 1.2)));
+      for (let i = 0; i < p.count; i++) uv.setXY(i, skinU(p.getX(i), p.getY(i) - 0.1, 0.6, 0.6), Math.max(0, Math.min(1, (p.getZ(i) + 0.6) / 1.2)));
       return g;
     }
-    const half = SECTION[shape];
-    loft(out, STATIONS[shape].map(([z, k]) => [z, half.map(([x, y]) => [x * k, y < 0 ? y * (0.6 + 0.4 * k) : y * k])]));
-    const [top, topW, fin, finW] = [[0.2, 0.085, 0, 0], [0.4, 0.1, 0, 0], [0.68, 0.14, 0.36, 0.13], [0.98, 0.18, 0.56, 0.17]][spikes];
-    if (shape === 'armor') {
+    const out = new MeshBuilder();
+    const half = SECTION[shape] || SECTION.plate;
+    const st = STATIONS[shape] || STATIONS.plate;
+    out.smoothLoft(
+      st.map(([z, kw, kh]) => [z, half.map(([x, y]) => [x * kw, y < 0 ? y * (0.65 + 0.35 * kh) : y * kh])]),
+      { w: 0.64, h: 0.50, zMin: -0.7, zMax: 0.68, sharp: shape === 'crystal' }
+    );
+
+    if (shape === 'boss') {
       for (const s of [-1, 1]) {
-        if (spikes > 0) thorn(out, [0.4 * s, 0.4, 0.02], [0.35 * s, 0.75, -0.6], 0.36 + spikes * 0.16, 0.2, 0.12, 0.55, 1);
-        if (spikes > 1) thorn(out, [0.62 * s, 0.02, 0], [0.9 * s, 0.05, -0.5], 0.42, 0.2, 0.1, 0.55, 1);
+        ridgeBlade(out, [0.34 * s, 0.42, 0.08], [0.16 * s, 0.28, -0.96], 0.48, 0.22, 0.095, 0.55, 1.0);
+        ridgeBlade(out, [0.60 * s, 0.08, 0.04], [0.54 * s, 0.10, -0.84], 0.36, 0.19, 0.08, 0.05, 0.48);
+      }
+      ridgeBlade(out, [0, 0.52, 0.06], [0, 0.26, -0.96], 0.42, 0.21, 0.085, 0.55, 1.0);
+      return out.build();
+    }
+
+    if (shape === 'armor') {
+      const sz = [0.22, 0.36, 0.50, 0.64][spikes];
+      for (const s of [-1, 1]) {
+        ridgeBlade(out, [0.36 * s, 0.40, 0.08], [0.20 * s, 0.54, -0.82], sz, 0.22, 0.11, 0.55, 1.0);
+        if (spikes >= 2) ridgeBlade(out, [0.60 * s, 0.06, 0.02], [0.62 * s, 0.10, -0.78], 0.28 + spikes * 0.06, 0.18, 0.09, 0.55, 1.0);
       }
       return out.build();
     }
-    for (const s of [-1, 1]) {
-      thorn(out, [0.38 * s, 0.38, shape === 'crystal' ? 0 : -0.06], [0.24 * s, 0.4, -0.9], top, topW, 0.06, 0.55, 1);
-      if (fin) thorn(out, [0.58 * s, 0.02, -0.08], [0.85 * s, 0.02, -0.62], fin, finW, 0.05, 0.02, 0.45);
+
+    if (spikes === 0) {
+      return out.build();
     }
-    if (shape === 'crystal' && spikes > 1) thorn(out, [0, 0.48, -0.1], [0, 0.6, -0.75], top * 0.9, topW, 0.07, 0.55, 1);
+
+    const [topLen, topW, topTh, finLen, finW] = [
+      [0, 0, 0, 0, 0],
+      [0.34, 0.14, 0.072, 0, 0],
+      [0.52, 0.18, 0.09, 0.34, 0.15],
+      [0.70, 0.21, 0.105, 0.48, 0.18]
+    ][spikes];
+
+    for (const s of [-1, 1]) {
+      ridgeBlade(out, [0.33 * s, 0.41, 0.08], [0.18 * s, 0.30, -0.95], topLen, topW, topTh, 0.55, 1.0);
+      if (finLen > 0) {
+        ridgeBlade(out, [0.58 * s, 0.06, 0.04], [0.60 * s, 0.06, -0.82], finLen, finW, 0.075, 0.04, 0.46);
+      }
+    }
+    if (shape === 'crystal' && spikes >= 2) {
+      ridgeBlade(out, [0, 0.52, 0.02], [0, 0.42, -0.90], topLen * 0.78, topW * 0.92, 0.085, 0.55, 1.0);
+    }
     return out.build();
   }
 
-  function skullRing(w, h, drop = -0.06) {
-    return [[w * 0.9, drop], [w, h * 0.32], [w * 0.84, h * 0.72], [w * 0.46, h]];
+  function buildTail(shape) {
+    const out = new MeshBuilder();
+    const half = SECTION[shape] || SECTION.plate;
+    const rows = [
+      [-1.78, half.map(([x, y]) => [x * 0.04, Math.max(-0.18, y * 0.05) - 0.06])],
+      [-1.18, half.map(([x, y]) => [x * 0.32, y < 0 ? y * 0.5 : y * 0.32])],
+      [-0.55, half.map(([x, y]) => [x * 0.64, y < 0 ? y * 0.72 : y * 0.64])],
+      [0.08,  half.map(([x, y]) => [x * 0.90, y < 0 ? y * 0.88 : y * 0.90])],
+      [0.56,  half.map(([x, y]) => [x * 0.82, y < 0 ? y * 0.84 : y * 0.84])]
+    ];
+    out.smoothLoft(rows, { w: 0.62, h: 0.48, zMin: -1.8, zMax: 0.58, sharp: shape === 'crystal' });
+    return out.build();
+  }
+
+  function viperRing(w, h, opts = {}) {
+    const { drop = -0.03, brow = 0, tuck = 0, ridge = 0.05 } = opts;
+    return [
+      [w * 0.86, drop],
+      [w * 0.98, h * 0.16],
+      [w * (0.96 - tuck), h * 0.40],
+      [w * (0.92 + brow), h * 0.66],
+      [w * 0.70, h * 0.86],
+      [w * 0.38, h * (0.96 + ridge)],
+      [0.0, h * (1.0 + ridge)]
+    ];
   }
 
   function buildHeadParts() {
     const T = {};
     const make = (name, fill) => {
-      const f = new Facets();
-      fill(f);
-      T[name] = f.build();
+      const m = new MeshBuilder();
+      fill(m);
+      T[name] = m.build();
     };
-    make('skull', (f) => loft(f, [
-      [-0.86, skullRing(0.52, 0.5)], [-0.5, skullRing(0.76, 0.68)], [-0.05, skullRing(0.8, 0.76)], [0.38, skullRing(0.7, 0.66)],
-      [0.86, skullRing(0.58, 0.46)], [1.2, skullRing(0.5, 0.36)], [1.4, skullRing(0.36, 0.2, 0)]
-    ], { w: 0.76, h: 0.7, zMin: -0.9, zMax: 1.4 }));
-    make('chin', (f) => loft(f, [
-      [-0.62, [[0.5, 0.02], [0.44, -0.14], [0.2, -0.24]].reverse()], [-0.1, [[0.72, 0.02], [0.66, -0.18], [0.34, -0.32]].reverse()],
-      [0.5, [[0.64, 0.02], [0.56, -0.18], [0.3, -0.31]].reverse()], [1.02, [[0.5, 0.02], [0.42, -0.14], [0.22, -0.24]].reverse()],
-      [1.28, [[0.34, 0.02], [0.28, -0.08], [0.14, -0.14]].reverse()]
-    ], { w: 0.7, h: 0.3, zMin: -0.7, zMax: 1.3, cy: 0.5 }));
-    make('palate', (f) => loft(f, [
-      [-0.55, [[0.5, -0.08], [0.5, 0.02]]], [0.4, [[0.6, -0.08], [0.6, 0.02]]], [0.9, [[0.5, -0.08], [0.5, 0.02]]], [1.26, [[0.34, -0.06], [0.34, 0.02]]]
-    ]));
-    make('floor', (f) => loft(f, [
-      [-0.5, [[0.46, 0], [0.46, 0.06]]], [0.4, [[0.57, 0], [0.57, 0.06]]], [0.9, [[0.44, 0], [0.44, 0.06]]], [1.18, [[0.28, 0], [0.28, 0.05]]]
-    ]));
-    make('gullet', (f) => loft(f, [[-0.5, [[0.44, -0.04], [0.5, 0.2], [0.36, 0.5]]], [0.02, [[0.56, -0.02], [0.6, 0.18], [0.44, 0.46]]]]));
-    make('lick', (f) => loft(f, [[-0.2, [[0.15, 0.04], [0.15, 0.1]]], [0.55, [[0.2, 0.04], [0.2, 0.11]]], [0.92, [[0.1, 0.04], [0.1, 0.08]]]]));
 
-    const tooth = (f, x, y, z, w, l, up) => {
+    make('skull', (m) => m.smoothLoft([
+      [-0.80, viperRing(0.58, 0.46, { drop: -0.04, ridge: 0.03 })],
+      [-0.42, viperRing(0.84, 0.60, { drop: -0.05, brow: 0.04, ridge: 0.06 })],
+      [-0.04, viperRing(0.82, 0.64, { drop: -0.04, brow: 0.09, tuck: 0.05, ridge: 0.07 })],
+      [0.36,  viperRing(0.70, 0.54, { drop: -0.03, brow: 0.10, tuck: 0.09, ridge: 0.06 })],
+      [0.74,  viperRing(0.56, 0.43, { drop: -0.02, brow: 0.04, tuck: 0.04, ridge: 0.05 })],
+      [1.08,  viperRing(0.43, 0.34, { drop: -0.01, ridge: 0.04 })],
+      [1.34,  viperRing(0.30, 0.24, { drop: 0.0, ridge: 0.02 })],
+      [1.46,  viperRing(0.18, 0.14, { drop: 0.02, ridge: 0.0 })]
+    ], { w: 0.84, h: 0.64, zMin: -0.82, zMax: 1.48 }));
+
+    make('bossSkull', (m) => m.smoothLoft([
+      [-0.86, viperRing(0.66, 0.52, { drop: -0.04, ridge: 0.06 })],
+      [-0.40, viperRing(0.94, 0.68, { drop: -0.06, brow: 0.08, ridge: 0.10 })],
+      [0.02,  viperRing(0.88, 0.72, { drop: -0.05, brow: 0.14, tuck: 0.08, ridge: 0.11 })],
+      [0.44,  viperRing(0.74, 0.58, { drop: -0.04, brow: 0.14, tuck: 0.11, ridge: 0.09 })],
+      [0.86,  viperRing(0.58, 0.45, { drop: -0.02, brow: 0.05, ridge: 0.07 })],
+      [1.22,  viperRing(0.45, 0.34, { drop: -0.01, ridge: 0.05 })],
+      [1.48,  viperRing(0.31, 0.23, { drop: 0.0, ridge: 0.03 })],
+      [1.60,  viperRing(0.19, 0.14, { drop: 0.02, ridge: 0.0 })]
+    ], { w: 0.92, h: 0.70, zMin: -0.88, zMax: 1.62, sharp: true }));
+
+    const chinRing = (w, d) => [[0.0, -d], [w * 0.42, -d * 0.94], [w * 0.76, -d * 0.65], [w * 0.92, -d * 0.22], [w * 0.88, 0.02]];
+    make('chin', (m) => m.smoothLoft([
+      [-0.68, chinRing(0.54, 0.22)],
+      [-0.22, chinRing(0.76, 0.28)],
+      [0.28,  chinRing(0.68, 0.26)],
+      [0.80,  chinRing(0.50, 0.21)],
+      [1.18,  chinRing(0.34, 0.15)],
+      [1.38,  chinRing(0.20, 0.09)]
+    ], { w: 0.78, h: 0.28, zMin: -0.70, zMax: 1.40, cy: 0.45 }));
+
+    make('lip', (m) => {
+      const u = [U_WHITE, 0.5];
+      for (const s of [-1, 1]) {
+        const pts = [
+          [0.72 * s, -0.015, 0.05], [0.60 * s, -0.015, 0.48],
+          [0.44 * s, -0.010, 0.92], [0.24 * s, -0.002, 1.30]
+        ];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const a2 = [a[0] * 1.02, a[1] - 0.036, a[2]];
+          const b2 = [b[0] * 1.02, b[1] - 0.036, b[2]];
+          m.flatQuad(a, b, b2, a2, u, u, u, u, [0, 0, (a[2] + b[2]) * 0.5]);
+        }
+      }
+    });
+
+    make('palate', (m) => m.smoothLoft([
+      [-0.56, [[0.0, -0.04], [0.46, -0.04], [0.48, 0.04]]],
+      [0.34,  [[0.0, -0.04], [0.56, -0.04], [0.58, 0.04]]],
+      [0.88,  [[0.0, -0.03], [0.38, -0.03], [0.40, 0.03]]],
+      [1.30,  [[0.0, -0.02], [0.18, -0.02], [0.20, 0.02]]]
+    ], { uFixed: U_WHITE, sharp: true }));
+
+    make('floor', (m) => m.smoothLoft([
+      [-0.52, [[0.0, -0.01], [0.44, -0.01], [0.44, 0.05]]],
+      [0.32,  [[0.0, -0.01], [0.54, -0.01], [0.54, 0.05]]],
+      [0.86,  [[0.0, -0.01], [0.36, -0.01], [0.36, 0.04]]],
+      [1.24,  [[0.0, 0.0],   [0.16, 0.0],   [0.16, 0.03]]]
+    ], { uFixed: U_WHITE, sharp: true }));
+
+    make('gullet', (m) => m.smoothLoft([
+      [-0.56, [[0.0, -0.04], [0.42, -0.04], [0.46, 0.18], [0.32, 0.42], [0.0, 0.46]]],
+      [0.02,  [[0.0, -0.02], [0.52, -0.02], [0.54, 0.18], [0.36, 0.40], [0.0, 0.44]]]
+    ], { uFixed: U_WHITE, sharp: true }));
+
+    make('lick', (m) => m.smoothLoft([
+      [-0.24, [[0.0, 0.03], [0.14, 0.03], [0.14, 0.08], [0.0, 0.09]]],
+      [0.52,  [[0.0, 0.03], [0.16, 0.03], [0.15, 0.08], [0.0, 0.09]]],
+      [0.98,  [[0.0, 0.03], [0.07, 0.03], [0.06, 0.06], [0.0, 0.06]]]
+    ], { uFixed: U_WHITE, sharp: true }));
+
+    const fang = (m, x, y, z, r, len, up, curveZ = -0.08) => {
       const s = up ? 1 : -1;
-      const a = [[x - w, y, z - w * 0.7], [x + w, y, z - w * 0.7], [x + w, y, z + w * 0.7], [x - w, y, z + w * 0.7]];
-      const k = 0.42;
-      const b = a.map((p) => [x + (p[0] - x) * k, y + s * l, z + (p[2] - z) * k]);
-      const inside = [x, y + s * l * 0.4, z];
-      const u = [U_WHITE, 0.5];
-      for (let i = 0; i < 4; i++) f.quad(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], u, u, u, u, inside);
-      f.quad(...b, u, u, u, u, inside);
+      curvedHorn(m, [
+        [x, y, z, r, r],
+        [x, y + s * len * 0.52, z + curveZ * 0.4, r * 0.52, r * 0.52],
+        [x, y + s * len, z + curveZ, 0.004, 0.004]
+      ], 0.5, 0.5, U_WHITE);
     };
-    make('teeth', (f) => {
+    make('teeth', (m) => {
       for (const s of [-1, 1]) {
-        tooth(f, 0.2 * s, -0.04, 1.2, 0.085, 0.36, false);
-        tooth(f, 0.43 * s, -0.04, 0.94, 0.07, 0.24, false);
-        tooth(f, 0.53 * s, -0.04, 0.62, 0.06, 0.18, false);
+        fang(m, 0.16 * s, -0.02, 1.24, 0.068, 0.34, false, -0.06);
+        fang(m, 0.34 * s, -0.02, 0.94, 0.052, 0.21, false, -0.04);
+        fang(m, 0.48 * s, -0.02, 0.62, 0.046, 0.17, false, -0.03);
+        fang(m, 0.56 * s, -0.02, 0.32, 0.040, 0.13, false, -0.02);
       }
     });
-    make('lowTeeth', (f) => {
+    make('lowTeeth', (m) => {
       for (const s of [-1, 1]) {
-        tooth(f, 0.22 * s, 0.03, 1.12, 0.06, 0.22, true);
-        tooth(f, 0.42 * s, 0.03, 0.84, 0.055, 0.17, true);
+        fang(m, 0.15 * s, 0.02, 1.16, 0.050, 0.22, true, -0.05);
+        fang(m, 0.34 * s, 0.02, 0.84, 0.042, 0.15, true, -0.03);
+        fang(m, 0.46 * s, 0.02, 0.52, 0.038, 0.12, true, -0.02);
       }
     });
-    const eyeAt = (f, s, grow, lift, w, h) => {
-      const c = [0.5 * s, 0.535, 0.42];
-      const nx = 0.62 * s;
-      const ny = 0.785;
-      const up = [-ny * s * 1, Math.abs(nx), 0];
+
+    const slitEye = (m, s, center, normalDir, lift, lenZ, heightY, slant, bulge) => {
+      const n = normalDir;
+      const nl = Math.hypot(...n) || 1;
+      const nx = n[0] / nl, ny = n[1] / nl, nz = n[2] / nl;
+      const fwd = [0, slant, 1];
+      const fl = Math.hypot(...fwd);
+      const fx = fwd[0] / fl, fy = fwd[1] / fl, fz = fwd[2] / fl;
+      let ux = ny * fz - nz * fy, uy = nz * fx - nx * fz, uz = nx * fy - ny * fx;
+      if (uy < 0) { ux = -ux; uy = -uy; uz = -uz; }
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+
+      const N = 12;
       const pts = [];
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        const zz = Math.cos(a) * w;
-        const yy = Math.sin(a) * h;
-        pts.push([c[0] + nx * lift + up[0] * yy, c[1] + ny * lift + up[1] * yy, c[2] + zz + yy * -0.25]);
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const pinch = Math.pow(Math.abs(sa), 0.78) * Math.sign(sa);
+        const dz = ca * lenZ;
+        const dy = pinch * heightY * (1 - 0.22 * ca * ca);
+        pts.push([
+          center[0] + nx * lift + fx * dz + ux * dy,
+          center[1] + ny * lift + fy * dz + uy * dy,
+          center[2] + nz * lift + fz * dz + uz * dy
+        ]);
       }
-      const top = [c[0] + nx * (lift + grow), c[1] + ny * (lift + grow), c[2]];
-      const inside = [c[0] - nx, c[1] - ny, c[2]];
+      const peak = [center[0] + nx * (lift + bulge), center[1] + ny * (lift + bulge), center[2] + nz * (lift + bulge)];
+      const inside = [center[0] - nx * 0.5, center[1] - ny * 0.5, center[2] - nz * 0.5];
       const u = [U_WHITE, 0.5];
-      for (let i = 0; i < 10; i++) f.tri(top, pts[i], pts[(i + 1) % 10], u, u, u, inside);
+      for (let i = 0; i < N; i++) m.flatTri(peak, pts[i], pts[(i + 1) % N], u, u, u, inside);
     };
-    make('eye', (f) => { for (const s of [-1, 1]) eyeAt(f, s, 0.09, 0.04, 0.23, 0.165); });
-    make('pupil', (f) => { for (const s of [-1, 1]) eyeAt(f, s, 0.05, 0.105, 0.075, 0.14); });
-    make('glint', (f) => {
+
+    make('eyeBaby', (m) => {
       for (const s of [-1, 1]) {
-        const u = [U_WHITE, 0.5];
-        const c = [0.6 * s, 0.665, 0.5];
-        f.quad([c[0], c[1], c[2] - 0.05], [c[0] - 0.05 * s, c[1] + 0.06, c[2] - 0.02], [c[0] - 0.02 * s, c[1] + 0.05, c[2] + 0.06], [c[0] + 0.02 * s, c[1], c[2] + 0.04], u, u, u, u, [0, 0, 0.4]);
+        slitEye(m, s, [0.49 * s, 0.27, 0.72], [0.80 * s, 0.48, 0.34], 0.02, 0.135, 0.092, -0.08, 0.078);
       }
     });
-    make('brow', (f) => {
+    make('eyeBabyGlint', (m) => {
       for (const s of [-1, 1]) {
-        const inside = [0.4 * s, 0.5, 0.35];
-        const a = [0.6 * s, 0.6, 0.06];
-        const b = [0.26 * s, 0.7, 0.04];
-        const c = [0.27 * s, 0.6, 0.78];
-        const d = [0.42 * s, 0.6, 0.58];
-        const e = [0.4 * s, 0.8, 0.24];
-        const uv = (p) => [skinU(p[0] * 0.5, p[1], 0.76, 0.7), 0.4];
-        for (const [p, q, r] of [[a, b, e], [b, c, e], [c, d, e], [d, a, e]]) f.tri(p, q, r, uv(p), uv(q), uv(r), inside);
+        slitEye(m, s, [0.49 * s, 0.30, 0.75], [0.80 * s, 0.48, 0.34], 0.094, 0.036, 0.028, -0.04, 0.015);
       }
     });
-    make('nose', (f) => {
+
+    make('eyeSocket', (m) => {
+      for (const s of [-1, 1]) {
+        slitEye(m, s, [0.56 * s, 0.27, 0.52], [0.86 * s, 0.40, 0.32], 0.005, 0.205, 0.095, -0.24, 0.04);
+      }
+    });
+    make('eyeIris', (m) => {
+      for (const s of [-1, 1]) {
+        slitEye(m, s, [0.56 * s, 0.265, 0.53], [0.86 * s, 0.40, 0.32], 0.034, 0.165, 0.072, -0.24, 0.035);
+      }
+    });
+    make('eyePupil', (m) => {
+      for (const s of [-1, 1]) {
+        slitEye(m, s, [0.56 * s, 0.265, 0.55], [0.86 * s, 0.40, 0.32], 0.062, 0.036, 0.068, -0.24, 0.022);
+      }
+    });
+    make('eyeGlint', (m) => {
+      for (const s of [-1, 1]) {
+        slitEye(m, s, [0.56 * s, 0.282, 0.59], [0.86 * s, 0.40, 0.32], 0.080, 0.024, 0.018, -0.1, 0.008);
+      }
+    });
+
+    make('brow', (m) => {
+      for (const s of [-1, 1]) {
+        curvedHorn(m, [
+          [0.34 * s, 0.38, 0.90, 0.06, 0.05],
+          [0.54 * s, 0.43, 0.54, 0.11, 0.09],
+          [0.64 * s, 0.52, 0.06, 0.13, 0.10],
+          [0.54 * s, 0.54, -0.34, 0.08, 0.07]
+        ], 0.35, 0.55, 0.45);
+      }
+    });
+
+    make('nose', (m) => {
       const u = [U_WHITE, 0.5];
-      for (const s of [-1, 1]) f.quad([0.12 * s, 0.355, 1.14], [0.2 * s, 0.33, 1.14], [0.19 * s, 0.29, 1.26], [0.12 * s, 0.31, 1.26], u, u, u, u, [0, 0, 1]);
-    });
-    T.horns = [0, 1, 2, 3].map((k) => {
-      const f = new Facets();
-      const [top, topW, side, sideW] = [[0.22, 0.1, 0, 0], [0.5, 0.15, 0.26, 0.12], [0.98, 0.22, 0.62, 0.2], [1.32, 0.26, 0.86, 0.25]][k];
       for (const s of [-1, 1]) {
-        thorn(f, [0.46 * s, 0.62, -0.3], [0.3 * s, 0.5, -1], top, topW, 0.1, 0.55, 1);
-        if (side) thorn(f, [0.72 * s, 0.2, -0.34], [0.95 * s, 0.12, -0.75], side, sideW, 0.08, 0.55, 1);
-        if (k > 1) thorn(f, [0.76 * s, 0.24, 0.02], [0.95 * s, 0.25, -0.55], side * 0.62, sideW * 0.7, 0.07, 0.55, 1);
-        if (k > 2) thorn(f, [0.3 * s, 0.7, -0.1], [0.12 * s, 0.75, -0.8], 0.62, 0.17, 0.08, 0.55, 1);
+        m.flatQuad(
+          [0.10 * s, 0.23, 1.24], [0.17 * s, 0.21, 1.24],
+          [0.14 * s, 0.17, 1.36], [0.09 * s, 0.18, 1.36],
+          u, u, u, u, [0, 0, 1.1]
+        );
       }
-      return f.build();
     });
-    make('wing', (f) => {
-      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) thorn(f, [s * 0.62, 0.42 - i * 0.06, -0.42 - i * 0.16], [s, 0.42 - i * 0.2, -0.5 - i * 0.24], 1.5 - i * 0.28, 0.24, 0.05, 0.55, 1);
+
+    T.horns = [0, 1, 2, 3].map((k) => {
+      const m = new MeshBuilder();
+      if (k === 0) {
+        return m.build();
+      }
+      for (const s of [-1, 1]) {
+        if (k === 1) {
+          curvedHorn(m, [
+            [0.44 * s, 0.48, -0.22, 0.11, 0.08],
+            [0.56 * s, 0.56, -0.58, 0.07, 0.05],
+            [0.64 * s, 0.60, -0.94, 0.006, 0.006]
+          ], 0.55, 1.0);
+          curvedHorn(m, [
+            [0.74 * s, 0.16, -0.28, 0.09, 0.07],
+            [0.90 * s, 0.20, -0.68, 0.006, 0.006]
+          ], 0.55, 1.0);
+        } else if (k === 2) {
+          curvedHorn(m, [
+            [0.42 * s, 0.50, -0.14, 0.17, 0.13],
+            [0.64 * s, 0.64, -0.66, 0.12, 0.09],
+            [0.80 * s, 0.74, -1.24, 0.06, 0.05],
+            [0.86 * s, 0.78, -1.62, 0.006, 0.006]
+          ], 0.55, 1.0);
+          curvedHorn(m, [
+            [0.74 * s, 0.18, -0.24, 0.13, 0.09],
+            [0.98 * s, 0.24, -0.68, 0.08, 0.055],
+            [1.14 * s, 0.28, -1.10, 0.006, 0.006]
+          ], 0.55, 1.0);
+          curvedHorn(m, [
+            [0.70 * s, 0.26, 0.08, 0.09, 0.06],
+            [0.94 * s, 0.32, -0.34, 0.006, 0.006]
+          ], 0.55, 1.0);
+        } else {
+          curvedHorn(m, [
+            [0.38 * s, 0.50, -0.04, 0.27, 0.21],
+            [0.68 * s, 0.66, -0.44, 0.22, 0.17],
+            [0.88 * s, 0.76, -0.96, 0.15, 0.11],
+            [0.86 * s, 0.80, -1.42, 0.07, 0.05],
+            [0.74 * s, 0.78, -1.68, 0.008, 0.008]
+          ], 0.55, 1.0);
+          curvedHorn(m, [
+            [0.72 * s, 0.18, -0.18, 0.18, 0.13],
+            [0.98 * s, 0.26, -0.60, 0.12, 0.085],
+            [1.08 * s, 0.30, -1.06, 0.008, 0.008]
+          ], 0.55, 1.0);
+          curvedHorn(m, [
+            [0.62 * s, 0.38, 0.16, 0.12, 0.085],
+            [0.88 * s, 0.46, -0.24, 0.065, 0.048],
+            [0.96 * s, 0.48, -0.54, 0.006, 0.006]
+          ], 0.55, 1.0);
+        }
+      }
+      return m.build();
     });
-    const crownFace = (f, inner) => {
-      const N = 14;
-      const R = inner ? 0.48 : 0.56;
-      const at = (i, y, r) => [Math.cos((i / N) * Math.PI * 2) * r, y, Math.sin((i / N) * Math.PI * 2) * r];
+
+    make('bossHorns', (m) => {
+      for (const s of [-1, 1]) {
+        curvedHorn(m, [
+          [0.34 * s, 0.56, 0.18, 0.28, 0.19],
+          [0.50 * s, 0.86, -0.46, 0.22, 0.15],
+          [0.62 * s, 1.12, -1.26, 0.15, 0.10],
+          [0.66 * s, 1.26, -2.02, 0.07, 0.05],
+          [0.60 * s, 1.30, -2.48, 0.008, 0.008]
+        ], 0.55, 1.0);
+        curvedHorn(m, [
+          [0.76 * s, 0.22, -0.10, 0.18, 0.12],
+          [1.00 * s, 0.38, -0.72, 0.11, 0.075],
+          [1.10 * s, 0.46, -1.32, 0.008, 0.008]
+        ], 0.55, 1.0);
+        curvedHorn(m, [
+          [0.66 * s, 0.42, 0.26, 0.11, 0.075],
+          [0.88 * s, 0.54, -0.24, 0.006, 0.006]
+        ], 0.55, 1.0);
+      }
+      curvedHorn(m, [
+        [0, 0.64, 0.14, 0.14, 0.075],
+        [0, 0.82, -0.50, 0.095, 0.055],
+        [0, 0.86, -1.04, 0.006, 0.006]
+      ], 0.55, 1.0);
+    });
+
+    make('wing', (m) => {
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          ridgeBlade(m, [s * 0.64, 0.40 - i * 0.06, -0.36 - i * 0.16], [s, 0.40 - i * 0.18, -0.52 - i * 0.22], 1.5 - i * 0.26, 0.24, 0.06, 0.55, 1.0);
+        }
+      }
+    });
+
+    const crownWall = (m, inner) => {
+      const N = 10;
+      const R0 = inner ? 0.40 : 0.48;
+      const at = (i, y, r) => [Math.cos((i / N) * Math.PI * 2 - Math.PI / 2) * r, y, Math.sin((i / N) * Math.PI * 2 - Math.PI / 2) * r];
       const u = [U_WHITE, 0.5];
       for (let i = 0; i < N; i++) {
-        const hi = i % 2 ? 0.66 : 0.34;
-        const hj = i % 2 ? 0.34 : 0.66;
-        const ri = R + hi * 0.16;
-        const rj = R + hj * 0.16;
-        const mid = at(i + 0.5, 0.2, inner ? 3 : 0);
-        f.quad(at(i, 0, R), at(i + 1, 0, R), at(i + 1, hj, rj), at(i, hi, ri), u, u, u, u, mid);
+        const hi = i % 2 ? 0.78 : 0.36;
+        const hj = i % 2 ? 0.36 : 0.78;
+        const ri = R0 + hi * 0.22;
+        const rj = R0 + hj * 0.22;
+        const mid = at(i + 0.5, 0.25, inner ? 4 : 0);
+        m.flatQuad(at(i, 0, R0), at(i + 1, 0, R0), at(i + 1, hj, rj), at(i, hi, ri), u, u, u, u, mid);
       }
     };
-    make('crown', (f) => crownFace(f, false));
-    make('crownIn', (f) => crownFace(f, true));
-    make('crownBand', (f) => {
-      const N = 14;
-      const at = (i, y, r) => [Math.cos((i / N) * Math.PI * 2) * r, y, Math.sin((i / N) * Math.PI * 2) * r];
+    make('crown', (m) => crownWall(m, false));
+    make('crownIn', (m) => crownWall(m, true));
+    make('crownBand', (m) => {
+      const N = 10;
+      const at = (i, y, r) => [Math.cos((i / N) * Math.PI * 2 - Math.PI / 2) * r, y, Math.sin((i / N) * Math.PI * 2 - Math.PI / 2) * r];
       const u = [U_WHITE, 0.5];
-      for (let i = 0; i < N; i++) f.quad(at(i, -0.02, 0.6), at(i + 1, -0.02, 0.6), at(i + 1, 0.14, 0.62), at(i, 0.14, 0.62), u, u, u, u, [0, 0, 0]);
+      for (let i = 0; i < N; i++) {
+        m.flatQuad(at(i, -0.02, 0.50), at(i + 1, -0.02, 0.50), at(i + 1, 0.16, 0.53), at(i, 0.16, 0.53), u, u, u, u, [0, 0, 0]);
+      }
     });
-    for (const k of ['crown', 'crownIn', 'crownBand']) T[k].rotateX(-0.12).scale(1.12, 1.05, 1.12).translate(0, 0.52, -0.62);
+    for (const k of ['crown', 'crownIn', 'crownBand']) T[k].scale(1.16, 1.08, 1.16).translate(0, 0.68, -0.34);
     return T;
   }
 
@@ -325,6 +723,7 @@
     const col = [];
     const idx = [];
     for (const { g, color = '#FFFFFF', tip, skin } of parts) {
+      if (!g || !g.attributes.position || g.attributes.position.count === 0) continue;
       const base = pos.length / 3;
       const a = new THREE.Color(color).convertSRGBToLinear();
       const b = tip ? new THREE.Color(tip).convertSRGBToLinear() : a;
@@ -360,74 +759,130 @@
     return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
   };
 
-  function bellyColor(colors) {
+  function bellyColor(colors, opts = {}) {
+    if (opts.belly) return opts.belly;
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(colors[0].slice(i, i + 2), 16));
-    if (r > 170 && g < 110 && b < 130) return '#D65CC6';
-    return mixHex(mixHex(colors[0], colors[1] || '#FFFFFF', 0.45), '#FFFFFF', 0.12);
+    if (r > 180 && g < 85 && b < 100) return '#FF56B0';
+    if (g > 150 && r < 110 && b < 110) return '#CCE052';
+    if (b > 170 && r < 90 && g < 140) return '#70DAFF';
+    if (r > 170 && g > 130 && b < 70) return '#EFE0BE';
+    return mixHex(mixHex(colors[0], colors[1] || '#FFFFFF', 0.48), '#FFFFFF', 0.16);
   }
 
-  function paintSkin(drawPattern, colors, spikeColor, { gem = false, full = false } = {}) {
+  function drawReptileScales(ctx, x0, x1, strength = 1) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, 0, x1 - x0, 256);
+    ctx.clip();
+    const sw = 24;
+    const sh = 24;
+    for (let row = -1; row < 12; row++) {
+      for (let col = -1; col < 16; col++) {
+        const cx = x0 + col * sw + (row % 2) * (sw * 0.5);
+        const cy = row * sh;
+        ctx.strokeStyle = `rgba(14, 4, 22, ${0.24 * strength})`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(cx - sw * 0.5, cy);
+        ctx.quadraticCurveTo(cx, cy + sh * 0.64, cx + sw * 0.5, cy);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.13 * strength})`;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - sh * 0.36);
+        ctx.lineTo(cx + sw * 0.28, cy - sh * 0.06);
+        ctx.lineTo(cx, cy + sh * 0.14);
+        ctx.lineTo(cx - sw * 0.28, cy - sh * 0.06);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function paintSkin(drawPattern, colors, spikeColor, opts = {}) {
+    const { scales = true, full = false, gloss = 1, belly: forcedBelly = null } = opts;
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 256;
     const ctx = c.getContext('2d');
-    const belly = bellyColor(colors);
+    const belly = bellyColor(colors, { belly: forcedBelly });
     ctx.fillStyle = belly;
     ctx.fillRect(0, 0, 512, 256);
+
     const tile = document.createElement('canvas');
     tile.width = 128;
     tile.height = 128;
     drawPattern(tile.getContext('2d'));
     ctx.imageSmoothingEnabled = true;
-    if (full) for (const x of [0, 231]) ctx.drawImage(tile, x, 0, 231, 256);
-    else ctx.drawImage(tile, 102, 0, 258, 256);
-    if (gem) {
-      for (let i = 0; i < 34; i++) {
-        const x = 96 + ((i * 97 + 31) % 270);
-        const y = (i * 61 + 17) % 256;
-        const r = 14 + (i % 5) * 6;
-        ctx.fillStyle = i % 3 ? 'rgba(90, 0, 40, 0.085)' : 'rgba(255, 255, 255, 0.10)';
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) ctx.lineTo(x + Math.cos(k * 1.047 + i) * r, y + Math.sin(k * 1.047 + i) * r * 0.8);
-        ctx.closePath();
-        ctx.fill();
+    if (full) {
+      ctx.drawImage(tile, 0, 0, 231, 256);
+      ctx.drawImage(tile, 231, 0, 231, 256);
+    } else {
+      ctx.drawImage(tile, 92, 0, 278, 256);
+    }
+
+    if (scales) drawReptileScales(ctx, full ? 0 : 76, full ? 462 : 386, typeof scales === 'number' ? scales : 1);
+
+    if (!full) {
+      for (const [x0, x1] of [[72, 134], [390, 328]]) {
+        const g = ctx.createLinearGradient(x0, 0, x1, 0);
+        g.addColorStop(0, belly);
+        g.addColorStop(1, `${belly}00`);
+        ctx.fillStyle = g;
+        ctx.fillRect(Math.min(x0, x1), 0, 62, 256);
       }
     }
-    for (const [x0, x1] of full ? [] : [[78, 138], [384, 324]]) {
-      const g = ctx.createLinearGradient(x0, 0, x1, 0);
-      g.addColorStop(0, belly);
-      g.addColorStop(1, `${belly}00`);
-      ctx.fillStyle = g;
-      ctx.fillRect(Math.min(x0, x1), 0, 60, 256);
+
+    if (gloss > 0) {
+      const shine = ctx.createLinearGradient(166, 0, 296, 0);
+      shine.addColorStop(0, 'rgba(255,255,255,0)');
+      shine.addColorStop(0.32, `rgba(255,255,255,${0.10 * gloss})`);
+      shine.addColorStop(0.50, `rgba(255,255,255,${0.26 * gloss})`);
+      shine.addColorStop(0.68, `rgba(255,255,255,${0.10 * gloss})`);
+      shine.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(166, 0, 130, 256);
+
+      for (const sx of [136, 326]) {
+        const sub = ctx.createLinearGradient(sx - 20, 0, sx + 20, 0);
+        sub.addColorStop(0, 'rgba(255,255,255,0)');
+        sub.addColorStop(0.5, `rgba(255,255,255,${0.14 * gloss})`);
+        sub.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sub;
+        ctx.fillRect(sx - 20, 0, 40, 256);
+      }
     }
-    const shine = ctx.createLinearGradient(170, 0, 292, 0);
-    shine.addColorStop(0, 'rgba(255,255,255,0)');
-    shine.addColorStop(0.5, 'rgba(255,255,255,0.14)');
-    shine.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = shine;
-    ctx.fillRect(170, 0, 122, 256);
+
     const rim = ctx.createLinearGradient(0, 0, 0, 256);
-    rim.addColorStop(0, 'rgba(40,0,40,0.26)');
-    rim.addColorStop(0.2, 'rgba(40,0,40,0)');
-    rim.addColorStop(0.86, 'rgba(255,255,255,0)');
-    rim.addColorStop(1, 'rgba(255,255,255,0.16)');
+    rim.addColorStop(0, 'rgba(24, 6, 30, 0.34)');
+    rim.addColorStop(0.14, 'rgba(24, 6, 30, 0.08)');
+    rim.addColorStop(0.24, 'rgba(24, 6, 30, 0)');
+    rim.addColorStop(0.84, 'rgba(255, 255, 255, 0)');
+    rim.addColorStop(0.94, 'rgba(255, 255, 255, 0.14)');
+    rim.addColorStop(1, 'rgba(20, 6, 26, 0.18)');
     ctx.fillStyle = rim;
     ctx.fillRect(0, 0, 462, 256);
-    const sp = ctx.createLinearGradient(0, 115, 0, 0);
+
+    const sp = ctx.createLinearGradient(0, 128, 0, 0);
     sp.addColorStop(0, spikeColor);
-    sp.addColorStop(1, mixHex(spikeColor, '#FFFFFF', 0.55));
+    sp.addColorStop(0.55, mixHex(spikeColor, '#FFFFFF', 0.42));
+    sp.addColorStop(1, mixHex(spikeColor, '#FFFFFF', 0.78));
     ctx.fillStyle = sp;
     ctx.fillRect(462, 0, 32, 128);
-    const fin = ctx.createLinearGradient(0, 252, 0, 140);
+    const fin = ctx.createLinearGradient(0, 256, 0, 128);
     fin.addColorStop(0, belly);
-    fin.addColorStop(1, mixHex(belly, spikeColor, 0.5));
+    fin.addColorStop(0.6, mixHex(belly, spikeColor, 0.55));
+    fin.addColorStop(1, mixHex(spikeColor, '#FFFFFF', 0.45));
     ctx.fillStyle = fin;
     ctx.fillRect(462, 128, 32, 128);
+
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(494, 0, 18, 256);
     return c;
   }
 
   global.WormGame = global.WormGame || {};
-  global.WormGame.models = { evoOf, bodyOf, buildSegment, buildHeadParts, inflate, paintMerge, paintSkin, mixHex, bellyColor };
+  global.WormGame.models = {
+    evoOf, bodyOf, buildSegment, buildTail, buildHeadParts, inflate, paintMerge, paintSkin, mixHex, bellyColor
+  };
 })(window);

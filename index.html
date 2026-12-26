@@ -98,14 +98,13 @@
     <div id="play-hud" class="play-hud hidden">
       <div class="sc-top-left">
         <div class="sc-timer-row">
-          <div id="hud-timer" class="sc-timer-pill">01:05</div>
+          <div id="hud-timer" class="sc-timer-pill">01:30</div>
           <button id="btn-play-pause" type="button" class="sc-pause-btn" aria-label="설정"><i></i><i></i></button>
         </div>
         <div class="sc-kills-row">
           <svg class="ic" aria-hidden="true"><use href="#i-kill"/></svg>
           <span id="hud-kills" class="sc-kill-count">x0</span>
         </div>
-        <div id="hud-shields" class="sc-shields" aria-label="남은 방어막"></div>
         <div id="hud-skill-pill" class="sc-skill-pill hidden">❄️ ICE x6</div>
       </div>
 
@@ -118,7 +117,7 @@
         </div>
         <div id="hud-leaderboard" class="sc-leaderboard"></div>
 
-        <div id="start-boosters" class="start-boosters">
+        <div id="start-boosters" class="start-boosters hidden">
           <button type="button" class="booster-orb" data-booster="lv">
             <span class="b-ring"><svg class="ic" aria-hidden="true"><use href="#i-lv"/></svg></span>
             <span class="b-sub">레벨</span>
@@ -133,15 +132,6 @@
           </button>
         </div>
       </div>
-
-      <canvas id="hud-radar" class="hud-radar" width="184" height="184" aria-hidden="true"></canvas>
-      <div id="fever-bar" class="fever-bar">
-        <div id="fever-fill" class="fever-fill"></div>
-        <span id="fever-label" class="fever-label">피버</span>
-      </div>
-      <button id="btn-dash" type="button" class="dash-btn" aria-label="돌진"><span><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg></span></button>
-
-      <button id="btn-boss-now" type="button" class="boss-now-btn hidden">⚔️ 지금 BOSS 결전! ▶</button>
     </div>
   </section>
 
@@ -179,15 +169,24 @@
       <header class="top-nav-bar" style="margin-bottom:0; box-shadow:none; padding: 2px 0 10px; border:none; background:transparent;">
         <div class="top-nav-left">
           <button id="btn-wardrobe-back" type="button" class="btn btn-soft">‹ 뒤로</button>
-          <h2 class="screen-title">🐉 드래곤 스킨 옷장</h2>
+          <h2 class="screen-title">🐉 스킨 옷장</h2>
+        </div>
+        <div class="top-nav-right">
+          <div class="currency-pill wardrobe-coins"><svg class="ic"><use href="#i-coin"/></svg><span id="wardrobe-coin-count">200</span></div>
         </div>
       </header>
 
       <div class="wardrobe-preview-box">
+        <div class="wardrobe-preview-meta">
+          <span id="wardrobe-preview-tier" class="tier-pill t-common">COMMON</span>
+          <span id="wardrobe-preview-name" class="wardrobe-preview-name">레드 드래곤</span>
+        </div>
         <canvas id="wardrobe-preview" width="720" height="264"></canvas>
       </div>
 
-      <h3 class="wardrobe-section-title">🐉 스네이크 스킨 (20종)</h3>
+      <div id="skin-tier-tabs" class="skin-tier-tabs"></div>
+
+      <h3 id="skin-section-title" class="wardrobe-section-title">🐉 스네이크 스킨 (40종)</h3>
       <div id="skin-grid" class="wardrobe-grid"></div>
 
       <h3 class="wardrobe-section-title">👑 왕관 & 장식</h3>

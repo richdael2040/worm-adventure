@@ -21,8 +21,8 @@
       accentColor: '#F08C00',
       decorType: 'dune',
       bossName: 'GOLD REX',
-      bossColors: ['#E89611', '#FFE066', '#FFF3B0'],
-      bossPattern: 'scales'
+      bossColors: ['#A87414', '#E6BC42', '#FFF0B4'],
+      bossPattern: 'boss'
     },
     {
       id: 2,
@@ -383,227 +383,219 @@
     }
   ];
 
+  const SKIN_TIERS = [
+    { id: 'all',    label: '전체' },
+    { id: 'common', label: 'COMMON' },
+    { id: 'rare',   label: 'RARE' },
+    { id: 'epic',   label: 'EPIC' },
+    { id: 'legend', label: 'LEGEND' },
+    { id: 'vip',    label: 'VIP' }
+  ];
+
   const SKINS = [
     {
-      id: 'crimson',
-      name: '레드 드래곤',
-      emoji: '🐉',
-      unlockStage: 0,
-      pattern: 'spiky',
-      colors: ['#E3222E', '#FF6B7A', '#FFB3C6'],
-      spikeColor: '#F7A9C2',
-      hornColor: '#FFD43B',
-      splatterColor: '#FF2E55'
+      id: 'crimson', name: '레드 드래곤', tier: 'common', emoji: '🐉',
+      unlockStage: 0, price: 0, pattern: 'spiky',
+      colors: ['#E8192C', '#B40C20', '#FF54A8'], spikeColor: '#FFBAD4', hornColor: '#FFD43B', splatterColor: '#FF2E55'
     },
     {
-      id: 'rainbow',
-      name: '무지개 드래곤',
-      emoji: '🌈',
-      unlockStage: 0,
-      rainbow: true,
-      pattern: 'rainbow',
-      colors: ['#FF4D79', '#FFA94D', '#FFE066', '#51CF66', '#339AF0', '#9775FA'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFD43B',
-      splatterColor: '#FF6B9D'
+      id: 'cobalt', name: '블루 바이퍼', tier: 'common', emoji: '💙',
+      unlockStage: 0, price: 0, pattern: 'spotted',
+      colors: ['#1C5DF2', '#64D2FF', '#122E8C'], spikeColor: '#B8ECFF', hornColor: '#FFD43B', splatterColor: '#2979FF'
     },
     {
-      id: 'pinklace',
-      name: '핑크 다이아',
-      emoji: '🌸',
-      unlockStage: 2,
-      pattern: 'diamond',
-      colors: ['#E6397A', '#FFFFFF', '#FF9EC4'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFE066',
-      splatterColor: '#FF4791'
+      id: 'emerald', name: '그린 바이퍼', tier: 'common', emoji: '💚',
+      unlockStage: 0, price: 0, pattern: 'spotted',
+      colors: ['#2EC424', '#B6F248', '#146E18'], spikeColor: '#D4FF8A', hornColor: '#FFF3B0', splatterColor: '#36D830'
     },
     {
-      id: 'cobalt',
-      name: '블루 스파이크',
-      emoji: '💙',
-      unlockStage: 6,
-      pattern: 'spotted',
-      colors: ['#1C5DF2', '#64D2FF', '#122E8C'],
-      spikeColor: '#FFB3C6',
-      hornColor: '#FFD43B',
-      splatterColor: '#2979FF'
+      id: 'crystal', name: '실버 화이트', tier: 'common', emoji: '❄️',
+      unlockStage: 0, price: 0, pattern: 'crystal',
+      colors: ['#EDF3FA', '#C0D0E2', '#FFFFFF'], spikeColor: '#FFFFFF', hornColor: '#FFD43B', splatterColor: '#FFFFFF'
     },
     {
-      id: 'crystal',
-      name: '실버 크리스탈',
-      emoji: '❄️',
-      unlockStage: 11,
-      pattern: 'crystal',
-      colors: ['#E8F1F8', '#B6D0E8', '#FFFFFF'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFD43B',
-      splatterColor: '#74C0FC'
+      id: 'amber', name: '골든 바이퍼', tier: 'common', emoji: '💛',
+      unlockStage: 2, price: 300, pattern: 'spiky',
+      colors: ['#F5B400', '#C47600', '#FFF2A8'], spikeColor: '#FFF3A8', hornColor: '#FFE066', splatterColor: '#FFD000'
     },
     {
-      id: 'amethyst',
-      name: '퍼플 오로라',
-      emoji: '🔮',
-      unlockStage: 16,
-      pattern: 'crystal',
-      colors: ['#6C5CE7', '#A29BFE', '#DFE6E9'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFE066',
-      splatterColor: '#7950F2'
+      id: 'hotpink', name: '핫핑크 바이퍼', tier: 'common', emoji: '🩷',
+      unlockStage: 4, price: 350, pattern: 'spiky',
+      colors: ['#FF3E9D', '#C2146E', '#FFB3DB'], spikeColor: '#FFD1EB', hornColor: '#FFE066', splatterColor: '#FF48A8'
     },
     {
-      id: 'shadow',
-      name: '블랙 골드',
-      emoji: '⚡',
-      unlockStage: 22,
-      pattern: 'armor',
-      colors: ['#232634', '#FFD43B', '#3E435A'],
-      spikeColor: '#FFD43B',
-      hornColor: '#FFD43B',
-      splatterColor: '#343A40'
+      id: 'obsidian', name: '블랙 바이퍼', tier: 'common', emoji: '🖤',
+      unlockStage: 6, price: 400, pattern: 'spiky',
+      colors: ['#222430', '#101218', '#545B78'], spikeColor: '#A8B5CC', hornColor: '#FFD43B', splatterColor: '#485068'
     },
     {
-      id: 'magma',
-      name: '용암 화염룡',
-      emoji: '🔥',
-      unlockStage: 28,
-      pattern: 'spiky',
-      colors: ['#E8381A', '#FFB82E', '#FFF3B0'],
-      spikeColor: '#FFE066',
-      hornColor: '#FF7034',
-      splatterColor: '#FF592B'
+      id: 'cyanviper', name: '아이스 아쿠아', tier: 'common', emoji: '🧊',
+      unlockStage: 8, price: 450, pattern: 'spotted',
+      colors: ['#12C6E8', '#9BF4FF', '#0C6B94'], spikeColor: '#D6FBFF', hornColor: '#FFFFFF', splatterColor: '#00C8F8'
+    },
+
+    {
+      id: 'diamondback', name: '레드 다이아몬드백', tier: 'rare', emoji: '🐍',
+      unlockStage: 0, price: 0, pattern: 'diamondback',
+      colors: ['#E21B2D', '#18141C', '#FF8A9A'], spikeColor: '#FFB3C2', hornColor: '#FFD43B', splatterColor: '#FF3A6A'
     },
     {
-      id: 'seraph',
-      name: '황금 천사룡',
-      emoji: '👑',
-      unlockStage: 35,
-      pattern: 'angel',
-      colors: ['#FFB703', '#FFF3B0', '#74C0FC'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFD43B',
-      splatterColor: '#FFD43B'
+      id: 'whitepython', name: '화이트 파이톤', tier: 'rare', emoji: '🤍',
+      unlockStage: 10, price: 600, pattern: 'diamondback',
+      colors: ['#F4F6FA', '#22242C', '#D8DCE6'], spikeColor: '#FFFFFF', hornColor: '#FFFFFF', splatterColor: '#FFFFFF'
     },
     {
-      id: 'omega',
-      name: '오메가 신룡',
-      emoji: '✨',
-      unlockStage: 42,
-      pattern: 'angel',
-      colors: ['#33B5FF', '#FFFFFF', '#FFE066'],
-      spikeColor: '#FFE066',
-      hornColor: '#FFFFFF',
-      splatterColor: '#33B5FF'
+      id: 'yellowpython', name: '골드 비단뱀', tier: 'rare', emoji: '👑',
+      unlockStage: 12, price: 650, pattern: 'python',
+      colors: ['#DEC824', '#28240C', '#F8F098'], spikeColor: '#FFF4A0', hornColor: '#FFE066', splatterColor: '#FFE800'
     },
     {
-      id: 'tiger',
-      name: '호랑이 뱀',
-      emoji: '🐯',
-      unlockStage: 50,
-      pattern: 'tiger',
-      colors: ['#FF922B', '#2B1B12', '#FFF3E0'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFD43B',
-      splatterColor: '#FF922B'
+      id: 'pinklace', name: '핑크 다이아', tier: 'rare', emoji: '🌸',
+      unlockStage: 14, price: 700, pattern: 'diamond',
+      colors: ['#E6397A', '#FFFFFF', '#FF9EC4'], spikeColor: '#FFFFFF', hornColor: '#FFE066', splatterColor: '#FF4791'
     },
     {
-      id: 'watermelon',
-      name: '수박 뱀',
-      emoji: '🍉',
-      unlockStage: 55,
-      pattern: 'watermelon',
-      colors: ['#2FB344', '#0F5B25', '#FF4D67'],
-      spikeColor: '#FF4D67',
-      hornColor: '#FFE066',
-      splatterColor: '#FF4D67'
+      id: 'candycane', name: '사탕 지팡이', tier: 'rare', emoji: '🍬',
+      unlockStage: 16, price: 750, pattern: 'cane',
+      colors: ['#FFFFFF', '#E8203A', '#FFE4E8'], spikeColor: '#FF5470', hornColor: '#FFFFFF', splatterColor: '#FF4070'
     },
     {
-      id: 'heart',
-      name: '하트 뱀',
-      emoji: '💖',
-      unlockStage: 60,
-      pattern: 'heart',
-      colors: ['#FF5FA2', '#FFFFFF', '#FFD6E8'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#FFE066',
-      splatterColor: '#FF5FA2'
+      id: 'donut', name: '도넛 스프링클', tier: 'rare', emoji: '🍩',
+      unlockStage: 18, price: 800, pattern: 'sprinkle',
+      colors: ['#FF92CC', '#F6C28B', '#FFFFFF'], spikeColor: '#FFE066', hornColor: '#FFFFFF', splatterColor: '#FF66C4'
     },
     {
-      id: 'bee',
-      name: '꿀벌 뱀',
-      emoji: '🐝',
-      unlockStage: 65,
-      pattern: 'armor',
-      colors: ['#FFC400', '#2A1E10', '#FFF3B0'],
-      spikeColor: '#FFFFFF',
-      hornColor: '#2A1E10',
-      splatterColor: '#FFC400'
+      id: 'cow', name: '얼룩소', tier: 'rare', emoji: '🐮',
+      unlockStage: 20, price: 850, pattern: 'cow',
+      colors: ['#FAF3EC', '#4A342B', '#FFE0D2'], spikeColor: '#4A342B', hornColor: '#FFE0D2', splatterColor: '#FFFFFF'
     },
     {
-      id: 'starry',
-      name: '별밤 뱀',
-      emoji: '🌟',
-      unlockStage: 70,
-      pattern: 'star',
-      colors: ['#3B3FB6', '#FFE066', '#8CE8FF'],
-      spikeColor: '#FFE066',
-      hornColor: '#FFE066',
-      splatterColor: '#5C5FE8'
+      id: 'watermelon', name: '수박 뱀', tier: 'rare', emoji: '🍉',
+      unlockStage: 22, price: 900, pattern: 'watermelon',
+      colors: ['#2FB344', '#0F5B25', '#FF4D67'], spikeColor: '#FF4D67', hornColor: '#FFE066', splatterColor: '#FF4D67'
+    },
+
+    {
+      id: 'rainbow', name: '무지개 드래곤', tier: 'epic', emoji: '🌈',
+      unlockStage: 0, price: 0, rainbow: true, pattern: 'rainbow',
+      colors: ['#FF4D79', '#FFA94D', '#FFE066', '#51CF66', '#339AF0', '#9775FA'], spikeColor: '#FFFFFF', hornColor: '#FFD43B', splatterColor: '#FF6B9D'
     },
     {
-      id: 'robot',
-      name: '로봇 뱀',
-      emoji: '🤖',
-      unlockStage: 75,
-      pattern: 'crystal',
-      colors: ['#A8B4C4', '#4DE2FF', '#5C6B7F'],
-      spikeColor: '#4DE2FF',
-      hornColor: '#FF6B6B',
-      splatterColor: '#4DE2FF'
+      id: 'shadow', name: '아누비스 아머', tier: 'epic', emoji: '⚡',
+      unlockStage: 25, price: 1200, pattern: 'armor',
+      colors: ['#1E202C', '#FFD028', '#3A4CE0'], spikeColor: '#FFD43B', hornColor: '#FFD43B', splatterColor: '#FFD000'
     },
     {
-      id: 'dino',
-      name: '공룡 뱀',
-      emoji: '🦖',
-      unlockStage: 80,
-      pattern: 'spiky',
-      colors: ['#4CB944', '#C8F169', '#1F6B2B'],
-      spikeColor: '#FFB347',
-      hornColor: '#FFF3B0',
-      splatterColor: '#7CDB4A'
+      id: 'jade', name: '제이드 크리스탈', tier: 'epic', emoji: '💎',
+      unlockStage: 28, price: 1350, pattern: 'jade',
+      colors: ['#42E0C8', '#143266', '#B2FFF4'], spikeColor: '#9CFFF2', hornColor: '#B2FFF4', splatterColor: '#28E8D0'
     },
     {
-      id: 'ghost',
-      name: '꼬마 유령 뱀',
-      emoji: '👻',
-      unlockStage: 85,
-      pattern: 'dots',
-      colors: ['#F4F1FF', '#B9A6FF', '#FFFFFF'],
-      spikeColor: '#B9A6FF',
-      hornColor: '#FFD43B',
-      splatterColor: '#D0C2FF'
+      id: 'sunset', name: '선셋 플레임', tier: 'epic', emoji: '🌅',
+      unlockStage: 32, price: 1500, pattern: 'sunset',
+      colors: ['#F02678', '#FF9F28', '#6B28D9'], spikeColor: '#FFBC42', hornColor: '#FFE066', splatterColor: '#FF428E'
     },
     {
-      id: 'neon',
-      name: '네온 뱀',
-      emoji: '💚',
-      unlockStage: 92,
-      pattern: 'tiger',
-      colors: ['#16E08A', '#0B2447', '#F72585'],
-      spikeColor: '#F72585',
-      hornColor: '#4DE2FF',
-      splatterColor: '#16E08A'
+      id: 'amethyst', name: '퍼플 크리스탈', tier: 'epic', emoji: '🔮',
+      unlockStage: 36, price: 1650, pattern: 'crystal',
+      colors: ['#7848F2', '#B69EFF', '#2C1468'], spikeColor: '#FFFFFF', hornColor: '#FFE066', splatterColor: '#8A3FFC'
     },
     {
-      id: 'cosmic',
-      name: '우주 대황제',
-      emoji: '🪐',
-      unlockStage: 100,
-      pattern: 'star',
-      colors: ['#8A2BE2', '#FFD43B', '#FF6BD6'],
-      spikeColor: '#FFD43B',
-      hornColor: '#FFFFFF',
-      splatterColor: '#C04DFF'
+      id: 'franky', name: '프랑키 좀비', tier: 'epic', emoji: '🧟',
+      unlockStage: 40, price: 1800, pattern: 'franky',
+      colors: ['#7CE824', '#FF48C4', '#2F7A14'], spikeColor: '#FF6BD6', hornColor: '#B8FF66', splatterColor: '#66E818'
+    },
+    {
+      id: 'beach', name: '비치 스트라이프', tier: 'epic', emoji: '🏖️',
+      unlockStage: 44, price: 1950, pattern: 'beach',
+      colors: ['#FF5A7A', '#FFFFFF', '#3FA9FF', '#FFFFFF', '#FFD43B', '#FFFFFF', '#58C94A', '#FFFFFF'], spikeColor: '#FFFFFF', hornColor: '#FFE066', splatterColor: '#FF48A0'
+    },
+    {
+      id: 'tiger', name: '호랑이 뱀', tier: 'epic', emoji: '🐯',
+      unlockStage: 50, price: 2200, pattern: 'tiger',
+      colors: ['#FF922B', '#2B1B12', '#FFF3E0'], spikeColor: '#FFFFFF', hornColor: '#FFD43B', splatterColor: '#FF922B'
+    },
+
+    {
+      id: 'aztec', name: '황금 아즈텍', tier: 'legend', emoji: '🗿',
+      unlockStage: 54, price: 2600, pattern: 'aztec',
+      colors: ['#F5AE18', '#22E6FF', '#1CA64C'], spikeColor: '#7CEEFF', hornColor: '#FFD43B', splatterColor: '#FFD000'
+    },
+    {
+      id: 'magma', name: '인페르노 화염룡', tier: 'legend', emoji: '🔥',
+      unlockStage: 58, price: 2900, pattern: 'inferno',
+      colors: ['#FF2A14', '#FFD028', '#FF7B14'], spikeColor: '#FFE04A', hornColor: '#FF7034', splatterColor: '#FF681E'
+    },
+    {
+      id: 'galaxy', name: '갤럭시 플라즈마', tier: 'legend', emoji: '🌌',
+      unlockStage: 62, price: 3200, pattern: 'galaxy',
+      colors: ['#224CFF', '#FF2ED6', '#FFD43B'], spikeColor: '#7CE4FF', hornColor: '#FFE066', splatterColor: '#9838FF'
+    },
+    {
+      id: 'dino', name: '에메랄드 정글룡', tier: 'legend', emoji: '🦖',
+      unlockStage: 66, price: 3500, pattern: 'spotted',
+      colors: ['#189E28', '#82F238', '#0A4414'], spikeColor: '#98FF7C', hornColor: '#FFF3B0', splatterColor: '#2EE038'
+    },
+    {
+      id: 'imperial', name: '황실 홍룡', tier: 'legend', emoji: '🏮',
+      unlockStage: 70, price: 3800, pattern: 'imperial',
+      colors: ['#DC142C', '#FFF8F0', '#FFD238'], spikeColor: '#FFF6E0', hornColor: '#FFD43B', splatterColor: '#FF3E6C'
+    },
+    {
+      id: 'robot', name: '사이버 메카', tier: 'legend', emoji: '🤖',
+      unlockStage: 75, price: 4200, pattern: 'armor',
+      colors: ['#8B9BB0', '#38E0FF', '#28334A'], spikeColor: '#4DE2FF', hornColor: '#FF6B6B', splatterColor: '#38E0FF'
+    },
+    {
+      id: 'bee', name: '로열 호넷', tier: 'legend', emoji: '🐝',
+      unlockStage: 78, price: 4500, pattern: 'armor',
+      colors: ['#FFC400', '#1E160C', '#FFF3B0'], spikeColor: '#FFE03D', hornColor: '#2A1E10', splatterColor: '#FFC400'
+    },
+
+    {
+      id: 'goldrex', name: '골드 렉스 보스', tier: 'vip', emoji: '👑',
+      unlockStage: 80, price: 5200, pattern: 'boss',
+      colors: ['#A87414', '#E6BC42', '#FFF0B4'], spikeColor: '#FFE88A', hornColor: '#FFF0B4', splatterColor: '#FFD600'
+    },
+    {
+      id: 'seraph', name: '황금 천사룡', tier: 'vip', emoji: '🪽',
+      unlockStage: 84, price: 5800, pattern: 'angel',
+      colors: ['#FFB703', '#FFF3B0', '#74C0FC'], spikeColor: '#FFFFFF', hornColor: '#FFD43B', splatterColor: '#FFD43B'
+    },
+    {
+      id: 'omega', name: '오메가 신룡', tier: 'vip', emoji: '✨',
+      unlockStage: 88, price: 6400, pattern: 'angel',
+      colors: ['#33B5FF', '#FFFFFF', '#FFE066'], spikeColor: '#FFE066', hornColor: '#FFFFFF', splatterColor: '#33B5FF'
+    },
+    {
+      id: 'bone', name: '본 타이탄', tier: 'vip', emoji: '💀',
+      unlockStage: 90, price: 6800, pattern: 'ribs',
+      colors: ['#EFE8DF', '#C7B8A8', '#783434'], spikeColor: '#FFF8F0', hornColor: '#FFFFFF', splatterColor: '#FFFFFF'
+    },
+    {
+      id: 'ghost', name: '팬텀 고스트', tier: 'vip', emoji: '👻',
+      unlockStage: 92, price: 7200, pattern: 'dots',
+      colors: ['#F4F1FF', '#A288FF', '#FFFFFF'], spikeColor: '#D6C8FF', hornColor: '#FFD43B', splatterColor: '#D0C2FF'
+    },
+    {
+      id: 'neon', name: '네온 사이버', tier: 'vip', emoji: '⚡',
+      unlockStage: 95, price: 7800, pattern: 'tiger',
+      colors: ['#16E08A', '#0B1A38', '#F72585'], spikeColor: '#FF4FD8', hornColor: '#4DE2FF', splatterColor: '#16E08A'
+    },
+    {
+      id: 'heart', name: '로열 하트', tier: 'vip', emoji: '💖',
+      unlockStage: 98, price: 8200, pattern: 'heart',
+      colors: ['#FF4D94', '#FFFFFF', '#FFD6E8'], spikeColor: '#FFE066', hornColor: '#FFE066', splatterColor: '#FF5FA2'
+    },
+    {
+      id: 'starry', name: '은하수 별밤', tier: 'vip', emoji: '🌟',
+      unlockStage: 99, price: 8600, pattern: 'star',
+      colors: ['#3338B0', '#FFE066', '#8CE8FF'], spikeColor: '#FFE066', hornColor: '#FFE066', splatterColor: '#5C5FE8'
+    },
+    {
+      id: 'cosmic', name: '우주 대황제', tier: 'vip', emoji: '🪐',
+      unlockStage: 100, price: 9900, pattern: 'star',
+      colors: ['#8A2BE2', '#FFD43B', '#FF6BD6'], spikeColor: '#FFD43B', hornColor: '#FFFFFF', splatterColor: '#C04DFF'
     }
   ];
 
@@ -770,6 +762,7 @@
   const exported = {
     TOTAL_STAGES,
     WORLDS,
+    SKIN_TIERS,
     SKINS,
     HATS,
     UPGRADES,

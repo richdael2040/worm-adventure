@@ -39,10 +39,10 @@
   const FONT_KO = '"Jua", "Exo 2", "Arial Black", sans-serif';
   const NUMBER_TEXT = /^(Lv|\+)?[\d,]+$/;
   const NUMBER_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '+', 'Lv'];
-  const JAW_HINGE = { y: 0.04, z: -0.5 };
-  const CROWN_AT = { y: 0.5, z: -0.62 };
+  const JAW_HINGE = { y: 0.04, z: -0.52 };
+  const CROWN_AT = { y: 0.68, z: -0.34 };
   const MODELS = global.WormGame.models;
-  const MAX_PLATES = 38;
+  const MAX_PLATES = 48;
 
   function starPath(ctx, x, y, r, points, inner) {
     ctx.beginPath();
@@ -81,12 +81,13 @@
 
   function mergeGeos(list) {
     const THREE = global.THREE;
+    const valid = list.filter((g) => g && g.attributes && g.attributes.position && g.attributes.position.count > 0);
     const out = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
-      const total = list.reduce((n, g) => n + g.attributes[name].count, 0);
+      const total = valid.reduce((n, g) => n + g.attributes[name].count, 0);
       const arr = new Float32Array(total * size);
       let at = 0;
-      for (const g of list) {
+      for (const g of valid) {
         arr.set(g.attributes[name].array, at);
         at += g.attributes[name].array.length;
       }
@@ -94,7 +95,7 @@
     }
     const index = [];
     let base = 0;
-    for (const g of list) {
+    for (const g of valid) {
       for (let i = 0; i < g.index.count; i++) index.push(g.index.array[i] + base);
       base += g.attributes.position.count;
     }
@@ -203,10 +204,10 @@
       this.raycaster = new THREE.Raycaster();
       this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-      this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xc4ccd8, 0.58);
+      this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8d0de, 0.64);
       this.scene.add(this.hemiLight);
 
-      this.sunLight = new THREE.DirectionalLight(0xfffcf2, 0.52);
+      this.sunLight = new THREE.DirectionalLight(0xfffdf5, 0.56);
       this.sunLight.position.set(14, 42, 18);
       this.sunLight.castShadow = true;
       const phone = window.matchMedia?.('(pointer: coarse)').matches;
@@ -244,14 +245,18 @@
       this.geo.lane = bake(this.geo.plane, [0, 0, 0.5], flatRot);
       this.geo.orbOutline = bake(this.geo.sphereLow, [0, 0, 0], [0, 0, 0], [1.13, 1.13, 1.13]);
       this.segGeos = new Map(); // 몸통 마디 모양. `모양_가시단계` → { geo, line }
+      this.tailGeos = new Map(); // 뾰족한 꼬리 끝 모양. `모양` → { geo, line }
       this.headParts = MODELS.buildHeadParts();
       this.headLines = {
-        up: MODELS.inflate(this.headParts.skull, 0.05), low: MODELS.inflate(this.headParts.chin, 0.045),
-        horns: this.headParts.horns.map((g) => MODELS.inflate(g, 0.035)),
-        crown: MODELS.inflate(mergeGeos([this.headParts.crown, this.headParts.crownBand]), 0.045)
+        up: MODELS.inflate(this.headParts.skull, 0.048),
+        bossUp: MODELS.inflate(this.headParts.bossSkull, 0.052),
+        low: MODELS.inflate(this.headParts.chin, 0.042),
+        horns: this.headParts.horns.map((g) => (g.attributes.position.count ? MODELS.inflate(g, 0.036) : g)),
+        bossHorns: MODELS.inflate(this.headParts.bossHorns, 0.042),
+        crown: MODELS.inflate(mergeGeos([this.headParts.crown, this.headParts.crownBand]), 0.044)
       };
 
-      this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x16141d, side: THREE.BackSide });
+      this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x121018, side: THREE.BackSide });
       this.outlineInst = this.outlineMat.clone();
       this.shieldMat = new THREE.MeshBasicMaterial({ color: 0x4de2ff, transparent: true, opacity: 0.17, depthWrite: false });
       this.whiteColor = new THREE.Color(1, 1, 1);
@@ -260,7 +265,7 @@
       this.matCache = new Map();
       this.texCache = new Map();
 
-      this.plainInstMat = this.toonMat(0xffffff, { map: this.createSnakeSkinTexture('plain', ['#FFFFFF', '#FFFFFF'], '#FFFFFF'), mapKey: 'plain_body' });
+      this.plainInstMat = this.snakeMat(0xffffff, { map: this.createSnakeSkinTexture('plain', ['#FFFFFF', '#FFFFFF'], '#FFFFFF'), mapKey: 'plain_body' });
       this.targetMat = new THREE.MeshBasicMaterial({ map: this.createTargetTexture(), transparent: true, depthWrite: false });
 
       this.builtStageId = null;
@@ -321,6 +326,30 @@
       tex.magFilter = THREE.NearestFilter;
       tex.needsUpdate = true;
       return tex;
+    }
+
+    snakeMat(color, opts = {}) {
+      const key = `sk_${color}_${opts.emissive ?? 0}_${opts.emissiveIntensity ?? 0}_${opts.mapKey ?? ''}_${opts.vertexColors ? 1 : 0}_${opts.shininess ?? 66}`;
+      if (!this.matCache.has(key)) {
+        const THREE = global.THREE;
+        const c = new THREE.Color(color);
+        if (c.convertSRGBToLinear) c.convertSRGBToLinear();
+        const em = new THREE.Color(opts.emissive ?? 0x000000);
+        if (em.convertSRGBToLinear) em.convertSRGBToLinear();
+        const spec = new THREE.Color(opts.specular ?? 0x5c6070);
+        if (spec.convertSRGBToLinear) spec.convertSRGBToLinear();
+        const mat = new THREE.MeshPhongMaterial({
+          color: c,
+          emissive: em,
+          emissiveIntensity: opts.emissiveIntensity ?? 0,
+          specular: spec,
+          shininess: opts.shininess ?? 66,
+          map: opts.map || null,
+          vertexColors: Boolean(opts.vertexColors)
+        });
+        this.matCache.set(key, mat);
+      }
+      return this.matCache.get(key);
     }
 
     toonMat(color, opts = {}) {
@@ -419,8 +448,20 @@
       const key = `skin_${pattern}_${colors.join('_')}_${spikeColor}`;
       if (this.texCache.has(key)) return this.texCache.get(key);
       const [shape] = MODELS.bodyOf(pattern);
+      const noScale = ['cane', 'beach', 'cow', 'sprinkle', 'dots', 'watermelon', 'franky'].includes(pattern);
+      const scalePower = pattern === 'boss' || pattern === 'scales' || pattern === 'diamondback' || pattern === 'imperial' ? 1.25
+        : (pattern === 'spiky' || pattern === 'crystal' || pattern === 'angel' || pattern === 'rainbow' || pattern === 'inferno' || pattern === 'galaxy' || pattern === 'jade' ? 0.95 : 0.72);
+      const forcedBelly = pattern === 'boss' ? '#EFE0BE'
+        : pattern === 'imperial' ? '#FFF6EE'
+        : pattern === 'sprinkle' ? '#F6C28B'
+        : pattern === 'cow' ? '#FAF3EC'
+        : pattern === 'diamondback' ? (colors[0] === '#F4F6FA' ? '#E6EAEF' : '#2A0810')
+        : null;
       const c = MODELS.paintSkin((ctx) => this.paintPattern(ctx, pattern, colors), colors, spikeColor, {
-        gem: ['spiky', 'rainbow', 'angel', 'scales', 'plain'].includes(pattern), full: shape === 'bead' || shape === 'tube'
+        scales: noScale ? false : scalePower,
+        full: shape === 'bead' || shape === 'tube',
+        gloss: pattern === 'boss' || pattern === 'armor' || pattern === 'aztec' || pattern === 'jade' || pattern === 'galaxy' ? 1.3 : 1.0,
+        belly: forcedBelly
       });
       const tex = new global.THREE.CanvasTexture(c);
       tex.encoding = global.THREE.sRGBEncoding;
@@ -430,12 +471,61 @@
     }
 
     paintPattern(ctx, pattern, colors) {
-      const c0 = colors[0] || '#E82348';
+      const c0 = colors[0] || '#E6192E';
       const c1 = colors[1] || '#FFFFFF';
       const c2 = colors[2] || c1;
       ctx.fillStyle = c0;
       ctx.fillRect(0, 0, 128, 128);
-      if (pattern === 'diamond') {
+      if (pattern === 'diamondback') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 32) {
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.moveTo(64, y);
+          ctx.lineTo(116, y + 16);
+          ctx.lineTo(64, y + 32);
+          ctx.lineTo(12, y + 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = c0;
+          ctx.beginPath();
+          ctx.moveTo(64, y + 6);
+          ctx.lineTo(94, y + 16);
+          ctx.lineTo(64, y + 26);
+          ctx.lineTo(34, y + 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = c2;
+          ctx.fillRect(0, y + 13, 16, 6);
+          ctx.fillRect(112, y + 13, 16, 6);
+        }
+      } else if (pattern === 'boss') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, MODELS.mixHex(c0, '#2E1C04', 0.48));
+        grd.addColorStop(0.28, c0);
+        grd.addColorStop(0.5, c1);
+        grd.addColorStop(0.72, c0);
+        grd.addColorStop(1, MODELS.mixHex(c0, '#2E1C04', 0.48));
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = -16; y < 144; y += 26) {
+          ctx.strokeStyle = 'rgba(42, 24, 4, 0.58)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(4, y + 22);
+          ctx.lineTo(64, y + 4);
+          ctx.lineTo(124, y + 22);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 246, 200, 0.42)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(14, y + 25);
+          ctx.lineTo(64, y + 9);
+          ctx.lineTo(114, y + 25);
+          ctx.stroke();
+        }
+      } else if (pattern === 'diamond') {
         ctx.fillStyle = c1;
         for (let row = -1; row < 4; row++) {
           for (let col = -1; col < 4; col++) {
@@ -485,54 +575,79 @@
           ctx.fill();
         }
       } else if (pattern === 'spotted') {
-        ctx.fillStyle = c2;
-        for (let i = 0; i < 12; i++) {
-          const sx = (i * 37 + 16) % 128;
-          const sy = (i * 53 + 12) % 128;
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c2);
+        grd.addColorStop(0.28, c0);
+        grd.addColorStop(0.5, MODELS.mixHex(c0, c1, 0.25));
+        grd.addColorStop(0.72, c0);
+        grd.addColorStop(1, c2);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 32) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
           ctx.beginPath();
-          ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+          ctx.moveTo(64, y + 4); ctx.lineTo(98, y + 18); ctx.lineTo(64, y + 30); ctx.lineTo(30, y + 18);
+          ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = c1;
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          ctx.fillStyle = `${c1}44`;
+          ctx.beginPath();
+          ctx.moveTo(64, y + 8); ctx.lineTo(84, y + 18); ctx.lineTo(64, y + 26); ctx.lineTo(44, y + 18);
+          ctx.closePath();
+          ctx.fill();
         }
       } else if (pattern === 'crystal') {
-        ctx.strokeStyle = c1;
-        ctx.lineWidth = 4;
-        for (let y = 0; y < 128; y += 32) {
-          for (let x = 0; x < 128; x += 32) {
-            ctx.fillStyle = ((x + y) / 32) % 2 === 0 ? c0 : c1;
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.5, c0);
+        grd.addColorStop(1, c1);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let row = -1; row < 6; row++) {
+          for (let col = -1; col < 6; col++) {
+            const cx = col * 28 + (row % 2) * 14;
+            const cy = row * 26;
+            ctx.fillStyle = (row + col) % 2 === 0 ? c0 : c1;
             ctx.beginPath();
-            ctx.moveTo(x + 16, y);
-            ctx.lineTo(x + 32, y + 16);
-            ctx.lineTo(x + 16, y + 32);
-            ctx.lineTo(x, y + 16);
+            ctx.moveTo(cx, cy - 13); ctx.lineTo(cx + 14, cy); ctx.lineTo(cx, cy + 13); ctx.lineTo(cx - 14, cy);
             ctx.closePath();
             ctx.fill();
+            ctx.strokeStyle = 'rgba(20, 28, 48, 0.28)';
+            ctx.lineWidth = 2;
             ctx.stroke();
           }
         }
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.fillRect(0, 14, 128, 18);
       } else if (pattern === 'armor') {
         ctx.fillStyle = c0;
         ctx.fillRect(0, 0, 128, 128);
-        ctx.fillStyle = c1;
-        ctx.fillRect(0, 12, 128, 16);
-        ctx.fillRect(0, 76, 128, 16);
-        ctx.strokeStyle = '#111';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(4, 34, 120, 34);
+        for (let y = 8; y < 128; y += 44) {
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.moveTo(0, y + 16); ctx.lineTo(64, y); ctx.lineTo(128, y + 16);
+          ctx.lineTo(128, y + 28); ctx.lineTo(64, y + 12); ctx.lineTo(0, y + 28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = c2;
+          ctx.fillRect(42, y + 26, 44, 8);
+        }
       } else if (pattern === 'ribs') {
         ctx.fillStyle = c0;
         ctx.fillRect(0, 0, 128, 128);
         ctx.fillStyle = c2;
-        ctx.fillRect(50, 0, 28, 128);
+        ctx.fillRect(52, 0, 24, 128);
         ctx.fillStyle = c1;
         for (let y = 8; y < 128; y += 22) {
           ctx.fillRect(8, y, 112, 9);
         }
-      } else if (pattern === 'spiky' || pattern === 'rainbow' || pattern === 'plain') {
+      } else if (pattern === 'spiky') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.24, c0);
+        grd.addColorStop(0.5, MODELS.mixHex(c0, '#FFFFFF', 0.08));
+        grd.addColorStop(0.76, c0);
+        grd.addColorStop(1, c1);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+      } else if (pattern === 'rainbow' || pattern === 'plain') {
       } else if (pattern === 'cane') {
         ctx.fillStyle = c1;
         for (let i = -2; i < 4; i++) {
@@ -547,17 +662,19 @@
           ctx.fillRect((i * 128) / colors.length, 0, 128 / colors.length + 1, 128);
         });
       } else if (pattern === 'python') {
-        for (let row = 0; row < 4; row++) {
-          for (let col = -1; col < 4; col++) {
-            const x = col * 43 + (row % 2) * 21;
-            const y = row * 32 + 16;
-            for (const [k, fill] of [[1, c1], [0.62, c0], [0.3, c1]]) {
-              ctx.fillStyle = fill;
-              ctx.beginPath();
-              ctx.ellipse(x, y, 17 * k, 13 * k, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 32) {
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.moveTo(14, y + 6); ctx.lineTo(64, y + 2); ctx.lineTo(114, y + 6);
+          ctx.lineTo(100, y + 26); ctx.lineTo(64, y + 22); ctx.lineTo(28, y + 26);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = c0;
+          ctx.beginPath();
+          ctx.ellipse(64, y + 14, 24, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       } else if (pattern === 'cow') {
         ctx.fillStyle = c1;
@@ -575,6 +692,107 @@
           ctx.fillRect(-9, -4, 18, 8);
           ctx.restore();
         }
+      } else if (pattern === 'aztec') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c2);
+        grd.addColorStop(0.18, c0);
+        grd.addColorStop(0.5, '#FFE052');
+        grd.addColorStop(0.82, c0);
+        grd.addColorStop(1, c2);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 32) {
+          ctx.fillStyle = '#9E6208';
+          ctx.fillRect(14, y + 2, 100, 4);
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.moveTo(64, y + 6); ctx.lineTo(84, y + 18); ctx.lineTo(64, y + 30); ctx.lineTo(44, y + 18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      } else if (pattern === 'jade') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 128);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(0.45, c0);
+        grd.addColorStop(0.8, c2);
+        grd.addColorStop(1, c0);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 32) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.beginPath();
+          ctx.moveTo(64, y + 2); ctx.lineTo(104, y + 16); ctx.lineTo(64, y + 30); ctx.lineTo(24, y + 16);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (pattern === 'sunset') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c2);
+        grd.addColorStop(0.3, c0);
+        grd.addColorStop(0.5, c1);
+        grd.addColorStop(0.7, c0);
+        grd.addColorStop(1, c2);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 6; y < 128; y += 32) {
+          ctx.fillStyle = c1;
+          ctx.fillRect(0, y, 128, 8);
+          ctx.fillStyle = c2;
+          ctx.fillRect(0, y + 10, 128, 6);
+        }
+      } else if (pattern === 'galaxy') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 128);
+        grd.addColorStop(0, c0);
+        grd.addColorStop(0.45, c1);
+        grd.addColorStop(0.78, c2);
+        grd.addColorStop(1, c0);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        for (const [x, y, r] of [[28, 22, 3], [88, 38, 4], [54, 72, 3], [102, 96, 4], [30, 108, 3]]) {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (pattern === 'inferno') {
+        const grd = ctx.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, c0);
+        grd.addColorStop(0.28, c2);
+        grd.addColorStop(0.5, c1);
+        grd.addColorStop(0.72, c2);
+        grd.addColorStop(1, c0);
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = -12; y < 140; y += 28) {
+          ctx.fillStyle = c0;
+          ctx.beginPath();
+          ctx.moveTo(0, y + 26); ctx.lineTo(36, y + 8); ctx.lineTo(64, y + 22); ctx.lineTo(92, y + 8); ctx.lineTo(128, y + 26);
+          ctx.lineTo(128, y + 32); ctx.lineTo(0, y + 32);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (pattern === 'imperial') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = c1;
+        ctx.fillRect(0, 0, 22, 128);
+        ctx.fillRect(106, 0, 22, 128);
+        for (let y = 16; y < 128; y += 36) {
+          ctx.strokeStyle = c2;
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(64, y, 14, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = c2;
+          ctx.beginPath(); ctx.arc(64, y, 5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (pattern === 'franky') {
+        ctx.fillStyle = c0;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = c1;
+        ctx.beginPath(); ctx.ellipse(64, 64, 24, 34, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = c2;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(128, 16); ctx.moveTo(0, 112); ctx.lineTo(128, 112); ctx.stroke();
       } else if (pattern === 'angel') {
         const grd = ctx.createLinearGradient(0, 0, 128, 128);
         grd.addColorStop(0, c0);
@@ -582,19 +800,19 @@
         grd.addColorStop(1, c2);
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, 128, 128);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(0, 64); ctx.lineTo(64, 24); ctx.lineTo(128, 64);
+        ctx.moveTo(0, 64); ctx.lineTo(64, 22); ctx.lineTo(128, 64);
         ctx.stroke();
       } else {
         ctx.fillStyle = c1;
         for (let y = 0; y < 128; y += 32) {
           ctx.beginPath();
-          ctx.moveTo(16, y + 28);
+          ctx.moveTo(14, y + 28);
           ctx.lineTo(64, y + 4);
-          ctx.lineTo(112, y + 28);
-          ctx.lineTo(64, y + 20);
+          ctx.lineTo(114, y + 28);
+          ctx.lineTo(64, y + 19);
           ctx.closePath();
           ctx.fill();
         }
@@ -1357,28 +1575,64 @@
       const key = `${shape}_${spikes}`;
       if (!this.segGeos.has(key)) {
         const geo = MODELS.buildSegment(shape, spikes);
-        this.segGeos.set(key, { geo, line: MODELS.inflate(geo, 0.05) });
+        this.segGeos.set(key, { geo, line: MODELS.inflate(geo, 0.048) });
       }
       return this.segGeos.get(key);
     }
 
+    tailGeo(shape) {
+      if (!this.tailGeos.has(shape)) {
+        const geo = MODELS.buildTail(shape);
+        this.tailGeos.set(shape, { geo, line: MODELS.inflate(geo, 0.044) });
+      }
+      return this.tailGeos.get(shape);
+    }
+
     headGeo(opts, wings) {
       const spike = opts.spikeColor || '#FFFFFF';
-      const key = `${opts.hero ? 'me' : opts.pattern}_${opts.hero ? '' : opts.colors[0]}_${spike}_${wings}`;
+      const isBoss = Boolean(opts.isBoss);
+      const key = `${opts.hero ? (isBoss ? 'me_boss' : 'me') : (isBoss ? 'boss' : opts.pattern)}_${opts.hero ? '' : opts.colors[0]}_${spike}_${wings}`;
       if (!this.headCache.has(key)) {
         const P = this.headParts;
-        const tip = MODELS.mixHex(spike, '#FFFFFF', 0.55);
-        const skinUp = [{ g: P.skull, skin: true }, { g: P.brow, skin: true }];
+        const tip = MODELS.mixHex(spike, '#FFFFFF', 0.65);
+        const skull = isBoss ? P.bossSkull : P.skull;
+        const skinUpBaby = [{ g: skull, skin: true }];
+        const skinUpFierce = [{ g: skull, skin: true }, { g: P.brow, skin: true }];
         const skinLow = [{ g: P.chin, skin: true }];
-        const up = [{ g: P.palate, color: '#FF0F22' }, { g: P.teeth, color: '#FFFFFF' }, { g: P.eye, color: '#FFD321' }, { g: P.pupil, color: '#0E0B12' }, { g: P.glint, color: '#FFFFFF' }, { g: P.nose, color: '#3A0A18' }];
-        if (wings) up.push({ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' });
-        const low = [{ g: P.floor, color: '#FF0F22' }, { g: P.lick, color: '#FF7FA6' }, { g: P.lowTeeth, color: '#FFFFFF' }, { g: P.gullet, color: '#B0001A' }];
+        const baseMouth = [{ g: P.palate, color: '#EE0A1E' }, { g: P.teeth, color: '#FFFFFF' }, { g: P.lip, color: '#8F0C24' }, { g: P.nose, color: '#240812' }];
+        const babyEyes = [{ g: P.eyeBaby, color: '#111018' }, { g: P.eyeBabyGlint, color: '#FFFFFF' }];
+        const fierceEyes = [
+          { g: P.eyeSocket, color: '#120D18' },
+          { g: P.eyeIris, color: isBoss ? '#FFAE00' : '#FF9E00' },
+          { g: P.eyePupil, color: '#09070D' },
+          { g: P.eyeGlint, color: '#FFF6D6' }
+        ];
+        const wingPart = wings ? [{ g: P.wing, color: '#BDEBFF', tip: '#FFFFFF' }] : [];
+        const low = [{ g: P.floor, color: '#EE0A1E' }, { g: P.lick, color: '#FF7096' }, { g: P.lowTeeth, color: '#FFFFFF' }, { g: P.gullet, color: '#7D0012' }];
         const at = (g) => g.translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
-        this.headCache.set(key, {
-          skinUp: at(MODELS.paintMerge(skinUp)), skinLow: at(MODELS.paintMerge(skinLow)),
-          up: P.horns.map((horn) => at(MODELS.paintMerge([...(opts.hero ? [] : skinUp), ...up, { g: horn, color: spike, tip }]))),
-          low: at(MODELS.paintMerge([...(opts.hero ? [] : skinLow), ...low]))
-        });
+
+        if (isBoss) {
+          const bossUp = at(MODELS.paintMerge([...(opts.hero ? [] : skinUpFierce), ...baseMouth, ...fierceEyes, ...wingPart, { g: P.bossHorns, color: spike, tip }]));
+          this.headCache.set(key, {
+            skinUp: [at(MODELS.paintMerge(skinUpFierce))],
+            skinLow: at(MODELS.paintMerge(skinLow)),
+            up: [bossUp, bossUp, bossUp, bossUp],
+            low: at(MODELS.paintMerge([...(opts.hero ? [] : skinLow), ...low]))
+          });
+        } else {
+          const skinUpArr = [at(MODELS.paintMerge(skinUpBaby)), at(MODELS.paintMerge(skinUpFierce))];
+          this.headCache.set(key, {
+            skinUp: skinUpArr,
+            skinLow: at(MODELS.paintMerge(skinLow)),
+            up: P.horns.map((horn, k) => {
+              const eyes = k === 0 ? babyEyes : fierceEyes;
+              const sUp = k === 0 ? skinUpBaby : skinUpFierce;
+              const hornParts = horn.attributes.position.count ? [{ g: horn, color: spike, tip }] : [];
+              return at(MODELS.paintMerge([...(opts.hero ? [] : sUp), ...baseMouth, ...eyes, ...wingPart, ...hornParts]));
+            }),
+            low: at(MODELS.paintMerge([...(opts.hero ? [] : skinLow), ...low]))
+          });
+        }
       }
       return this.headCache.get(key);
     }
@@ -1401,55 +1655,84 @@
       };
       if (!this.jawLines) {
         const at = (geo) => geo.clone().translate(0, -JAW_HINGE.y, -JAW_HINGE.z);
-        const gold = MODELS.paintMerge([{ g: this.headParts.crown, color: '#FFC91F' }, { g: this.headParts.crownBand, color: '#FFB300' }, { g: this.headParts.crownIn, color: '#D98A00' }]);
-        this.jawLines = { up: this.headLines.horns.map((h) => at(mergeGeos([this.headLines.up, h]))), low: at(this.headLines.low), crown: gold.translate(0, -CROWN_AT.y, -CROWN_AT.z), crownLine: this.headLines.crown.clone().translate(0, -CROWN_AT.y, -CROWN_AT.z) };
+        const gold = MODELS.paintMerge([{ g: this.headParts.crown, color: '#FFD428' }, { g: this.headParts.crownBand, color: '#F5A600' }, { g: this.headParts.crownIn, color: '#C97A00' }]);
+        this.jawLines = {
+          up: this.headLines.horns.map((h) => at(mergeGeos([this.headLines.up, h]))),
+          bossUp: at(mergeGeos([this.headLines.bossUp, this.headLines.bossHorns])),
+          low: at(this.headLines.low),
+          crown: gold.translate(0, -CROWN_AT.y, -CROWN_AT.z),
+          crownLine: this.headLines.crown.clone().translate(0, -CROWN_AT.y, -CROWN_AT.z)
+        };
       }
+      const isBoss = Boolean(opts.isBoss);
       const pattern = opts.pattern || 'spiky';
-      const [shape, maxEvo] = MODELS.bodyOf(pattern);
+      const [shape, maxEvo] = isBoss ? ['boss', 3] : MODELS.bodyOf(pattern);
       const wings = pattern === 'angel' || Boolean(opts.hasWings);
       const map = this.createSnakeSkinTexture(pattern, opts.colors, opts.spikeColor);
       const mapKey = `s_${pattern}_${opts.colors.join('_')}_${opts.spikeColor}`;
-      const bodyMat = this.toonMat(0xffffff, { map, mapKey });
-      const geo = this.headGeo({ ...opts, pattern }, wings);
-      const paint = (mode) => this.paintMat(mode, map, mapKey);
+      const bodyMat = this.snakeMat(0xffffff, { map, mapKey, shininess: isBoss ? 88 : 66 });
+      const geo = this.headGeo({ ...opts, pattern, isBoss }, wings);
+      const paint = (mode) => this.paintMat(mode, map, mapKey, isBoss);
       const hero = Boolean(opts.hero);
-      const upMesh = add(upperJaw, geo.up[0], hero ? this.paintMat() : paint('base'), true);
-      const lowMesh = add(lowerJaw, geo.low, hero ? this.paintMat() : paint('base'));
-      const skinMeshes = hero ? [add(upperJaw, geo.skinUp, paint('base'), true), add(lowerJaw, geo.skinLow, paint('base'))] : [upMesh, lowMesh];
-      const upLine = add(upperJaw, this.jawLines.up[0], this.outlineMat);
+      const upMesh = add(upperJaw, geo.up[0], hero ? this.paintMat('base', null, '', false) : paint('base'), true);
+      const lowMesh = add(lowerJaw, geo.low, hero ? this.paintMat('base', null, '', false) : paint('base'));
+      const heroSkinUp = hero ? add(upperJaw, geo.skinUp[0], paint('base'), true) : null;
+      const heroSkinLow = hero ? add(lowerJaw, geo.skinLow, paint('base')) : null;
+      const skinMeshes = hero ? [heroSkinUp, heroSkinLow] : [upMesh, lowMesh];
+      const upLine = add(upperJaw, isBoss ? this.jawLines.bossUp : this.jawLines.up[0], this.outlineMat);
       add(lowerJaw, this.jawLines.low, this.outlineMat);
       const crown = new THREE.Group();
-      add(crown, this.jawLines.crown, this.paintMat(), true);
+      add(crown, this.jawLines.crown, this.paintMat('base', null, '', false), true);
       add(crown, this.jawLines.crownLine, this.outlineMat);
       crown.position.set(0, CROWN_AT.y - JAW_HINGE.y, CROWN_AT.z - JAW_HINGE.z);
       upperJaw.add(crown);
 
-      const auraPlane = add(head, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createAuraTexture(), transparent: true, opacity: 0.9, depthWrite: false }));
-      auraPlane.position.set(0, 0.08, 0.32);
+      const auraPlane = add(head, this.geo.floor, new THREE.MeshBasicMaterial({ map: this.createAuraTexture(), transparent: true, opacity: 0.55, depthWrite: false }));
+      auraPlane.position.set(0, 0.05, -0.18);
       auraPlane.visible = false;
       let shieldDome = null;
       if (hero) {
-        shieldDome = add(head, this.geo.sphere, this.shieldMat);
-        shieldDome.position.set(0, 0.3, 0.15);
+        shieldDome = add(head, this.geo.torus, new THREE.MeshBasicMaterial({ color: 0x4de2ff, transparent: true, opacity: 0.58, depthWrite: false }));
+        shieldDome.rotation.x = Math.PI / 2;
+        shieldDome.position.set(0, 0.14, 0.15);
         shieldDome.visible = false;
       }
       g.add(head);
 
-      const first = this.segGeo(shape, 0);
+      const first = this.segGeo(shape, isBoss ? 3 : 0);
       const body = new InstBatch(g, first.geo, bodyMat, MAX_PLATES, { colored: true, castShadow: true, receiveShadow: true, outlineGeo: first.line, outlineMat: this.outlineInst });
+
+      let tail = null;
+      if (shape !== 'bead' && shape !== 'tube') {
+        const tg = this.tailGeo(shape);
+        const tailGroup = new THREE.Group();
+        const tMesh = add(tailGroup, tg.geo, bodyMat, Boolean(hero || isBoss));
+        add(tailGroup, tg.line, this.outlineMat);
+        tailGroup.visible = false;
+        g.add(tailGroup);
+        tail = { group: tailGroup, mesh: tMesh };
+      }
+
       parent.add(g);
-      const vis = { group: g, head, upperJaw, lowerJaw, hero, skinMeshes, upMesh, upLine, geo, crown, auraPlane, shieldDome, bodyMat, body, shape, maxEvo, paint, painted: 'white', evo: 0 };
-      return vis;
+      return {
+        group: g, head, upperJaw, lowerJaw, hero, isBoss, skinMeshes, heroSkinUp, upMesh, upLine, geo,
+        crown, auraPlane, shieldDome, bodyMat, body, tail, shape, maxEvo, paint, painted: 'white', evo: -1
+      };
     }
 
     evolve(vis, scale) {
+      if (vis.isBoss) {
+        vis.body.shape(this.segGeo('boss', 3));
+        return;
+      }
       const evo = MODELS.evoOf(scale);
       vis.body.shape(this.segGeo(vis.shape, Math.min(vis.maxEvo, evo)));
       if (vis.evo === evo) return;
       vis.evo = evo;
-      const horn = Math.min(evo, Math.max(1, vis.maxEvo));
+      const horn = Math.min(evo, vis.maxEvo);
       vis.upMesh.geometry = vis.geo.up[horn];
       vis.upLine.geometry = this.jawLines.up[horn];
+      if (vis.heroSkinUp) vis.heroSkinUp.geometry = vis.geo.skinUp[horn === 0 ? 0 : 1];
     }
 
     createProjectileMesh(proj) {
@@ -1493,31 +1776,31 @@
       this.evolve(vis, data.evoScale || sc);
       const shift = Math.floor(t * (look.fast ? 9 : 3));
       let skinMat;
-      if (vis.hero && rainbow) skinMat = this.toonMat(RAINBOW[(600 - (shift % 600)) % RAINBOW.length], { map: this.plainInstMat.map, mapKey: 'plain_head', vertexColors: true });
+      if (vis.hero && rainbow) skinMat = this.snakeMat(RAINBOW[(600 - (shift % 600)) % RAINBOW.length], { map: this.plainInstMat.map, mapKey: 'plain_head', vertexColors: true });
       else skinMat = vis.paint(frozen ? 'ice' : (tremble ? 'rage' : (look.hot ? 'hot' : (vis.hero && swell > 0.55 ? 'warm' : 'base'))));
       for (const m of vis.skinMeshes) m.material = skinMat;
 
-      vis.upperJaw.rotation.x = -0.02 - open * (look.duel ? 0.8 : 1.18);
-      vis.lowerJaw.rotation.x = 0.02 + open * 0.2;
+      vis.upperJaw.rotation.x = -0.01 - open * (look.duel ? 0.85 : 1.15);
+      vis.lowerJaw.rotation.x = 0.01 + open * 0.24;
       vis.crown.visible = Boolean(crown);
       if (crown) {
-        const lean = look.lean ?? (look.duel ? 0.5 : 0.62);
+        const lean = look.lean ?? 0.68;
         vis.crown.quaternion.copy(vis.head.quaternion).multiply(vis.upperJaw.quaternion).invert()
           .multiply(this.leanX.setFromAxisAngle(this.axisX, -lean)).multiply(this.leanY.setFromAxisAngle(this.axisY, vis.head.rotation.y));
       }
 
-      vis.auraPlane.visible = aura > 0.05 || swell > 0.08;
+      vis.auraPlane.visible = (aura > 0.12 || swell > 0.15) && open < 0.35;
       if (vis.auraPlane.visible) {
-        const boostPulse = maw > 0.5 ? Math.min(0.3, aura) : Math.max(aura, swell * 0.8);
-        const pulse = (0.88 + Math.sin(t * 20) * 0.14) * (2.6 + boostPulse * 1.85);
+        const boostPulse = Math.max(aura, swell * 0.65);
+        const pulse = (0.88 + Math.sin(t * 20) * 0.12) * (2.3 + boostPulse * 1.4);
         vis.auraPlane.scale.set(pulse, 1, pulse);
         vis.auraPlane.rotation.y = t * 3.6;
-        vis.auraPlane.material.opacity = Math.min(0.96, 0.45 + boostPulse * 0.5) * (maw > 0.5 ? 0.45 : 1);
+        vis.auraPlane.material.opacity = Math.min(0.55, 0.25 + boostPulse * 0.28);
       }
       if (vis.shieldDome) vis.shieldDome.visible = Boolean(shield);
       if (shield && vis.shieldDome) {
-        const sp = 1 + Math.sin(t * 8) * 0.05;
-        vis.shieldDome.scale.set(2.35 * sp, 1.5 * sp, 2.55 * sp);
+        const sp = 1 + Math.sin(t * 8) * 0.06;
+        vis.shieldDome.scale.set(3.2 * sp, 3.2 * sp, 1.1);
       }
 
       const segs = data.segments || [];
@@ -1529,13 +1812,18 @@
       const repaint = paint !== vis.painted || rainbow;
       vis.painted = paint;
       vis.body.begin();
-      const count = Math.min(segs.length, MAX_PLATES * 2);
-      for (let i = 0; i < count; i += 2) {
+      const step = look.dense ? 1 : 2;
+      const count = Math.min(segs.length, MAX_PLATES * step);
+      const hasTail = Boolean(vis.tail && count >= 2);
+      const bodyLimit = hasTail ? count - step : count;
+      let lastX = data.x, lastZ = data.z, lastYaw = vis.head.rotation.y, lastS = sc * 0.4;
+      for (let i = 0; i < bodyLimit; i += step) {
         const p = segs[i];
         const prev = i === 0 ? data : segs[i - 1];
         const next = segs[i + 1] || p;
-        const frac = i / Math.max(8, count);
-        const taper = frac > 0.66 ? Math.max(0.2, 1 - ((frac - 0.66) / 0.34) * 0.82) : 1;
+        const frac = i / Math.max(4, count - 1);
+        const taperStart = look.lobby ? 0.18 : 0.54;
+        const taper = frac > taperStart ? Math.max(0.26, 1 - ((frac - taperStart) / (1 - taperStart)) * 0.72) : 1;
         let bulge = 1;
         for (const gw of gulps) {
           const dist = i - gw.pos;
@@ -1543,11 +1831,29 @@
         }
         const s = sc * taper;
         const yaw = Math.atan2(prev.x - next.x, prev.z - next.z);
-        const y = 0.4 * s * (1 + (bulge - 1) * 0.4);
+        const y = 0.38 * s * (1 + (bulge - 1) * 0.4);
         const sy = s * (1 + (bulge - 1) * 0.75);
+        const sz = sc * (look.lobby ? (0.98 + 0.16 * taper) : (look.dense ? 0.68 + 0.28 * taper : 0.72 + 0.36 * taper));
         let color = null;
-        if (repaint) color = paint === 'white' || paint === 'hot' ? this.whiteColor : (paint === 'ice' ? linearColor('#74E8FF') : linearColor(RAINBOW[(i / 2 + 600 - shift % 600) % RAINBOW.length]));
-        vis.body.put(p.x, y, p.z, yaw, s * bulge, sy, sc * (0.66 + 0.34 * taper), color);
+        if (repaint) color = paint === 'white' || paint === 'hot' ? this.whiteColor : (paint === 'ice' ? linearColor('#74E8FF') : linearColor(RAINBOW[(Math.floor(i / step) + 600 - shift % 600) % RAINBOW.length]));
+        vis.body.put(p.x, y, p.z, yaw, s * bulge, sy, sz, color);
+        lastX = p.x; lastZ = p.z; lastYaw = yaw; lastS = s;
+      }
+      if (vis.tail) {
+        if (hasTail) {
+          const ti = Math.min(segs.length - 1, bodyLimit);
+          const tp = segs[ti];
+          const prev = segs[Math.max(0, ti - 1)] || data;
+          const yaw = Math.atan2(prev.x - tp.x, prev.z - tp.z) || lastYaw;
+          const ts = Math.max(sc * 0.28, lastS * 0.94);
+          vis.tail.group.visible = true;
+          vis.tail.group.position.set(tp.x, 0.34 * ts, tp.z);
+          vis.tail.group.rotation.y = yaw;
+          vis.tail.group.scale.set(ts, ts, sc * (look.lobby ? 1.15 : 0.95));
+          vis.tail.mesh.material = paint === 'white' ? vis.bodyMat : (rainbow ? skinMat : this.plainInstMat);
+        } else {
+          vis.tail.group.visible = false;
+        }
       }
       if (repaint && paint !== 'rainbow') {
         const c = paint === 'ice' ? linearColor('#74E8FF') : this.whiteColor;
@@ -1561,9 +1867,9 @@
       vis.body.end();
     }
 
-    paintMat(mode = 'base', map = null, mapKey = '') {
+    paintMat(mode = 'base', map = null, mapKey = '', isBoss = false) {
       const [tint, glow, power] = { base: [0xffffff, 0x000000, 0], warm: [0xffffff, 0xffd0a0, 0.14], ice: [0x9ceeff, 0x33c2ff, 0.45], rage: [0xff8a8a, 0xff0000, 0.4], hot: [0xffffff, 0xffffff, 0.75] }[mode];
-      return this.toonMat(tint, { emissive: glow, emissiveIntensity: power, vertexColors: true, map, mapKey: `paint_${mode}_${mapKey}` });
+      return this.snakeMat(tint, { emissive: glow, emissiveIntensity: power, vertexColors: true, map, mapKey: `paint_${mode}_${mapKey}`, shininess: isBoss ? 88 : 66 });
     }
 
     drawSwallowed(vis, d, t) {
@@ -1573,6 +1879,7 @@
       }
       vis.group.visible = true;
       vis.head.visible = false;
+      if (vis.tail) vis.tail.group.visible = false;
       if (vis.painted !== 'white') {
         vis.body.mesh.material = vis.bodyMat;
         vis.body.mesh.instanceColor.array.fill(1);
@@ -1698,11 +2005,11 @@
         this.makeBossVisual(b);
         if (b.boss) this.drawSwallowed(this.bossVisual, b, t);
         else this.updateSnakeVisual(this.bossVisual, b, {
-          colors: b.colors, t, rainbow: false, crown: true,
-          jaw: isBossDuel ? (state.duel.stage === 'charge' ? 0.95 : 0.2 + Math.abs(Math.sin(t * 2.4)) * 0.2) : 0.2,
+          colors: b.colors, t, rainbow: false, crown: false,
+          jaw: isBossDuel ? (state.duel.stage === 'charge' ? 0.28 : (state.duel.stage === 'bite' && !state.duel.win ? 0.95 : 0.05 + Math.abs(Math.sin(t * 2.4)) * 0.08)) : 0.1,
           aura: isBossDuel ? 0 : 0.35, shield: false, frozen: false, tremble: false, duel: isBossDuel
         });
-        if (isBossDuel && (b.boss || state.duel.stage === 'bite')) this.bossVisual.head.visible = false;
+        if (isBossDuel && (b.boss || (state.duel.stage === 'bite' && state.duel.win))) this.bossVisual.head.visible = false;
       } else if (this.bossVisual) {
         this.bossVisual.group.visible = false;
       }
@@ -1715,7 +2022,10 @@
 
     makeBossVisual(b) {
       if (this.bossVisual) return;
-      this.bossVisual = this.createDragonSnakeVisual({ colors: b.colors, pattern: b.pattern, spikeColor: b.colors[2], hasWings: b.pattern === 'angel' });
+      this.bossVisual = this.createDragonSnakeVisual({
+        colors: b.colors, pattern: b.pattern || 'boss', spikeColor: b.colors[1] || '#FFE066',
+        hasWings: b.pattern === 'angel', isBoss: true
+      });
       this.bossVisual.group.visible = false;
     }
 
@@ -1736,13 +2046,16 @@
         });
       }
       this.warm.push(() => this.makeBossVisual(state.boss));
-      const shapes = new Map([['bead', 0]]);
+      const shapes = new Map([['bead', 0], ['boss', 3]]);
       const skin = global.WormGame.SKINS.find((s) => s.id === state.skinId) || global.WormGame.SKINS[0];
       for (const o of [...state.rivals, state.boss, skin]) {
         const [shape, most] = MODELS.bodyOf(o.pattern || 'spiky');
         shapes.set(shape, Math.max(shapes.get(shape) || 0, most));
       }
-      for (const [shape, most] of shapes) for (let e = 0; e <= most; e++) this.warm.push(() => this.segGeo(shape, e));
+      for (const [shape, most] of shapes) {
+        for (let e = 0; e <= most; e++) this.warm.push(() => this.segGeo(shape, e));
+        if (shape !== 'bead' && shape !== 'tube') this.warm.push(() => this.tailGeo(shape));
+      }
       this.scene.traverse((o) => {
         const map = o.material && (o.material.map || o.material.alphaMap);
         if (map && !this.sentMaps.has(map)) {
@@ -1778,9 +2091,13 @@
     }
 
     warmStep() {
-      if (this.warm.length) this.warm.shift()();
-      else if (!this.sheetQueue && (!document.fonts || document.fonts.status === 'loaded')) this.planWordSheet();
-      else if (this.sheetQueue && this.sheetQueue.length) this.sheetQueue.shift()();
+      const end = performance.now() + 5;
+      while (performance.now() < end) {
+        if (this.warm.length) this.warm.shift()();
+        else if (!this.sheetQueue && (!document.fonts || document.fonts.status === 'loaded')) this.planWordSheet();
+        else if (this.sheetQueue && this.sheetQueue.length) this.sheetQueue.shift()();
+        else break;
+      }
     }
 
     planWordSheet() {
@@ -1789,10 +2106,7 @@
         ...words.callouts.map(([s, c]) => [s, 28, FONT_NUM, c, 9, '#140C1C']),
         ...words.floats.map(([s, c]) => [s, 22, FONT_NUM, c, 5.4, '#141418']),
         ...words.banners.map(([s, c]) => [s, this.width < 460 ? 33 : 42, FONT_KO, c, 7, '#141018']),
-        ...words.names.map((s) => [s, 20, FONT_NUM, '#0D0B10', 5, '#FFFFFF']),
-        ...[3, 2, 1, 0].map((n) => [`방어막 ${n}개 남음`, 15, FONT_NUM, '#FFFFFF', 5, '#140C1C']),
-        ['화면을 톡톡 두드려요!', 22, FONT_KO, '#FFFFFF', 6, '#17131A'],
-        ['!', 46, FONT_NUM, '#FF1E2D', 9, '#FFFFFF']
+        ...words.names.map((s) => [s, 20, FONT_NUM, '#0D0B10', 5, '#FFFFFF'])
       ];
       const c = document.createElement('canvas');
       const ctx = c.getContext('2d');
@@ -1836,23 +2150,7 @@
     }
 
     syncFloorMarks(state, t, fx, fz, seeR, hidden) {
-      const stage = state.stage;
-      const close = hidden ? [] : stage.zones.filter((zn) => Math.hypot(zn.x - fx, zn.z - fz) < zn.r + seeR).slice(0, this.zoneMeshes.length);
-      this.zoneMeshes.forEach((m, i) => {
-        const zn = close[i];
-        m.visible = Boolean(zn);
-        if (!zn) return;
-        const tex = this.createZoneTexture(zn.type);
-        if (m.material.map !== tex) {
-          m.material.map = tex;
-          m.material.needsUpdate = true;
-        }
-        const s = zn.r * 2.2 * (1 + Math.sin(t * 2.4) * 0.015);
-        m.position.x = zn.x;
-        m.position.z = zn.z;
-        m.scale.set(s, 1, s);
-        m.rotation.y = t * 0.12;
-      });
+      for (const m of this.zoneMeshes) m.visible = false;
 
       this.splatterMeshes.forEach((mesh, i) => {
         const sp = state.splatters[i];
@@ -1969,18 +2267,31 @@
         if (this.playerVisual) this.dynamicGroup.remove(this.playerVisual.group);
         this.playerSkinKey = skinKey;
         this.playerVisual = this.createDragonSnakeVisual({
-          colors: skin.colors, pattern: skin.pattern, spikeColor: skin.spikeColor, hornColor: skin.hornColor, hasWings: state.hatId === 'wings', hero: true
+          colors: skin.colors, pattern: skin.pattern, spikeColor: skin.spikeColor, hornColor: skin.hornColor,
+          hasWings: state.hatId === 'wings' || skin.pattern === 'angel', isBoss: skin.pattern === 'boss', hero: true
         });
       }
       const fast = state.boosting || state.speedPadTimer > 0;
-      this.updateSnakeVisual(this.playerVisual, w, {
-        colors: skin.colors, t, rainbow: Boolean(skin.rainbow) || fever,
-        crown: state.hatId === 'crown' || state.hatId === 'royal' || state.rankInfo.rank === 1,
+      const dead = state.mode === 'gameover';
+      if (dead) {
+        this.playerVisual.group.visible = false;
+        return;
+      }
+      const showCrown = !isLobby && !isBossDuel && state.rankInfo.rank === 1;
+      const duelEvo = isBossDuel ? Math.max(1.36, w.bodyScale) : (isLobby ? 0.65 : w.bodyScale);
+      this.updateSnakeVisual(this.playerVisual, { ...w, evoScale: duelEvo }, {
+        colors: skin.colors, t, rainbow: Boolean(skin.rainbow),
+        crown: showCrown,
         jaw: w.jaw || 0,
         duel: isBossDuel,
-        aura: fever ? 1.5 : (isBossDuel ? 0 : ((fast || state.magnetBoostTimer > 0) ? 0.95 : (w.eatGlowTimer > 0 ? 0.78 : 0.25))),
+        lobby: isLobby,
+        dense: isLobby,
+        aura: isBossDuel || isLobby ? 0 : ((fast || state.magnetBoostTimer > 0) ? 0.85 : (w.eatGlowTimer > 0 ? 0.65 : 0.18)),
         shield: state.shieldTimer > 0 && !isLobby && !isBossDuel, frozen: false, tremble: false
       });
+      if (isBossDuel && state.duel && state.duel.stage === 'bite' && !state.duel.win) {
+        this.playerVisual.head.visible = false;
+      }
       const blink = state.blinkInvincible && state.invincibleTimer > 0 && Math.floor(t * 14) % 2 === 0;
       this.playerVisual.group.visible = !blink;
     }
@@ -2068,8 +2379,8 @@
     }
 
     drawSpeedLines(ctx, state, t) {
-      const fast = state.boosting || state.speedPadTimer > 0;
-      const goal = state.mode !== 'playing' || state.bossPhase ? 0 : (fast ? 1 : (state.feverTimer > 0 ? 0.55 : 0));
+      const fast = state.speedPadTimer > 0;
+      const goal = state.mode !== 'playing' || state.bossPhase ? 0 : (fast ? 0.85 : 0);
       this.speedLine += (goal - this.speedLine) * 0.16;
       if (this.speedLine < 0.04) return;
       const L = Math.hypot(this.width, this.height) * 0.58;
@@ -2318,32 +2629,22 @@
       c.width = 260;
       c.height = 150;
       const ctx = c.getContext('2d');
-      const S = 120;
-      ctx.translate(130, 104);
+      const S = 118;
+      ctx.translate(130, 100);
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#16141A';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#141018';
+      ctx.lineWidth = 6.5;
       ctx.fillStyle = '#FFFFFF';
-      const tw = (S * 1.8) / 6;
-      for (let i = 0; i < 6; i++) {
-        const x = -S * 0.9 + i * tw;
+      const fangs = [[-0.78, 0.42, 0.26], [-0.42, 0.26, 0.16], [-0.14, 0.22, 0.14], [0.14, 0.22, 0.14], [0.42, 0.26, 0.16], [0.78, 0.42, 0.26]];
+      for (const [fx, len, w] of fangs) {
         ctx.beginPath();
-        ctx.moveTo(x, -S * 0.2);
-        ctx.lineTo(x + tw, -S * 0.2);
-        ctx.lineTo(x + tw / 2, S * 0.24 * (i === 0 || i === 5 ? 1.35 : 1));
+        ctx.moveTo(S * (fx - w * 0.55), -S * 0.16);
+        ctx.lineTo(S * (fx + w * 0.55), -S * 0.16);
+        ctx.lineTo(S * fx, S * len);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
-      ctx.fillStyle = '#FF3355';
-      ctx.beginPath();
-      ctx.moveTo(-S, -S * 0.16);
-      ctx.quadraticCurveTo(-S * 0.95, -S * 0.72, 0, -S * 0.74);
-      ctx.quadraticCurveTo(S * 0.95, -S * 0.72, S, -S * 0.16);
-      ctx.quadraticCurveTo(0, -S * 0.3, -S, -S * 0.16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
       this.jawImg = c;
       return c;
     }
@@ -2575,11 +2876,13 @@
         }
       }
 
-      if (!isLobby && !isBossDuel && state.mode === 'playing') this.drawThreatMarks(ctx, state, t);
-
       const pSc = this.worldToScreen(state.worm.x, state.worm.z, 1.7 * state.worm.bodyScale);
-      const lvPop = state.worm.lvPop || 0;
-      if (!isBossDuel || state.duel.stage !== 'bite' || state.duel.t < 0.5) drawSnakeLabel(pSc.x, pSc.y - lvPop * 8 - (isBossDuel ? 26 : 0), `Lv${state.worm.level}`, 'Player', '#0D0B10', (isBossDuel ? 1.3 : 1.08) + lvPop * 0.5);
+      if (state.mode !== 'gameover') {
+        const lvPop = state.worm.lvPop || 0;
+        if (!isBossDuel || state.duel.stage !== 'bite' || (state.duel.win && state.duel.t < 0.5)) {
+          drawSnakeLabel(pSc.x, pSc.y - lvPop * 8 - (isBossDuel ? 26 : 0), `Lv${state.worm.level}`, 'Player', '#0D0B10', (isBossDuel ? 1.3 : 1.08) + lvPop * 0.5);
+        }
+      }
 
       if (isLobby && state.lobbyBonusPreview > 0) {
         ctx.save();
@@ -2670,21 +2973,6 @@
         ctx.restore();
       }
 
-      if (isBossDuel && state.mode === 'playing' && state.duel.stage === 'bite') {
-        const y = this.height - 58;
-        const beat = 1 + Math.max(0, Math.sin(t * 13)) * 0.06;
-        this.drawStamp(ctx, this.stamp('화면을 톡톡 두드려요!', 22, FONT_KO, '#FFFFFF', 6, '#17131A'), this.width / 2, y, beat);
-        if (state.worm.level < state.boss.level) {
-          const bw = 190;
-          const bx = (this.width - bw) / 2;
-          roundRect(ctx, bx, y + 20, bw, 12, 6);
-          ctx.fillStyle = 'rgba(96, 84, 76, 0.6)';
-          ctx.fill();
-          roundRect(ctx, bx, y + 20, Math.max(12, bw * state.bossClashProgress), 12, 6);
-          ctx.fillStyle = '#FFC21A';
-          ctx.fill();
-        }
-      }
 
       if (state.duel && state.duel.fade > 0) {
         state.duel.fade -= 1 / 60;
@@ -2830,31 +3118,34 @@
           s.vis.body.outline.dispose();
           s.vis.auraPlane.material.dispose();
         }
-        s.vis = this.createDragonSnakeVisual({ colors: look.colors, pattern: look.pattern, spikeColor: look.spikeColor }, s.group);
+        s.vis = this.createDragonSnakeVisual({
+          colors: look.colors, pattern: look.pattern, spikeColor: look.spikeColor,
+          isBoss: look.pattern === 'boss', hasWings: look.pattern === 'angel'
+        }, s.group);
         s.key = key;
       }
       const lie = pose === 'lie';
       const segments = [];
-      let x = lie ? 4.1 : 0.9;
-      let z = lie ? 0.3 : 1.2;
-      let a = lie ? Math.PI : Math.PI + 0.62;
+      let x = lie ? 3.8 : 0.85;
+      let z = lie ? 0.2 : 1.05;
+      let a = lie ? Math.PI : Math.PI + 0.65;
       const angle = a - Math.PI;
       const head = { x, z };
-      for (let i = 0; i < (lie ? 34 : 22); i++) {
-        a += lie ? Math.cos(t * 2.4 - i * 0.28) * 0.06 : 0.17;
-        x += Math.cos(a) * (i ? 0.27 : 0.5);
-        z += Math.sin(a) * (i ? 0.27 : 0.5);
+      for (let i = 0; i < (lie ? 28 : 20); i++) {
+        a += lie ? Math.cos(t * 2.4 - i * 0.28) * 0.055 : 0.16;
+        x += Math.cos(a) * (i ? 0.29 : 0.56);
+        z += Math.sin(a) * (i ? 0.29 : 0.56);
         segments.push({ x, z });
       }
       this.updateSnakeVisual(s.vis, { ...head, angle, bodyScale: 1, evoScale: 1.4, segments }, {
-        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: true, jaw: lie ? 0.2 + Math.max(0, Math.sin(t * 2)) * 0.35 : 0.42, aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2
+        colors: look.colors, t, rainbow: Boolean(look.rainbow), crown: false, jaw: lie ? 0.10 + Math.max(0, Math.sin(t * 2)) * 0.16 : 0.08, aura: 0, shield: false, frozen: false, tremble: false, lean: 0.2, dense: true
       });
       const W = Math.min(canvas.width, this.canvas.width);
       const H = Math.min(canvas.height, this.canvas.height);
       s.cam.aspect = canvas.width / canvas.height;
-      s.cam.position.set(lie ? 0 : 3.2, lie ? 12.5 : 7.4, lie ? 13 : 11.6);
-      s.cam.lookAt(lie ? 0 : 0.25, lie ? 0.3 : 0.75, lie ? 0.3 : 0.75);
-      s.cam.fov = lie ? 17 : 15.5;
+      s.cam.position.set(lie ? 2.2 : 4.2, lie ? 11.8 : 7.0, lie ? 14.0 : 11.4);
+      s.cam.lookAt(lie ? 0.1 : 0.25, lie ? 0.42 : 0.58, lie ? 0.2 : 0.55);
+      s.cam.fov = lie ? 18 : 15.5;
       s.cam.updateProjectionMatrix();
 
       const hidden = [this.stageGroup, this.splatterGroup, this.dynamicGroup].filter((g) => g.visible);
